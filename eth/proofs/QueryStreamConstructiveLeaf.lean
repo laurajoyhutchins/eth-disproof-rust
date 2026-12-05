@@ -6,6 +6,7 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryProducerSpace
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryIncidenceSpace
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LayoutSourceRowsProgramSourceMeaning
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorEvaluationSpace
+import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramFactorSpec
 
 /-!
 # Constructive coded arithmetic for the QueryStream leaf
@@ -846,5 +847,115 @@ def pairedCoefficientRows {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
 #print axioms sourceRowFamily_degree_bound
 
 end SourceRows
+
+
+section SourceProduct
+
+open OAI.Algorithms.SubexponentialSAT SqrtLog LayoutProgram
+open SqrtLog.LeafProgram HashCircuitProgram HashCircuitProgram.Native
+open IdempotentApplyProgram.Steps MomentsProgram
+
+/-- The list enumerates every ambient coordinate exactly once. -/
+theorem pairedCoefficientRows_length {r Q d : ℕ} (q : Factor.Spec r Q n d)
+    (f j : ℕ) (x : Fin n → Bool) :
+    (pairedCoefficientRows q.p q.ps q.packing n f j x).length = n := by
+  simp [pairedCoefficientRows]
+
+/-- Proof-only index transport; the coefficient list itself is unchanged. -/
+def reindexFactorRaw {t m n d : ℕ} (h : m = n)
+    (xs : FactorRaw 3 t m d) : FactorRaw 3 t n d :=
+  cast (congrArg (fun k => FactorRaw 3 t k d) h) xs
+
+theorem reindexFactorRaw_good {t m n d u J : ℕ} (h : m = n)
+    (xs : FactorRaw 3 t m d) (hx : TruncatedRingProgram.Good ∅ u J xs) :
+    TruncatedRingProgram.Good ∅ u J (reindexFactorRaw h xs) := by
+  cases h
+  exact hx
+
+/-- Construct the actual numerical context, without referring to the
+    noncomputable semantic context definition in the executable path. -/
+def sourceContextRun {r Q n d : ℕ} (q : Factor.Spec r Q n d) :
+    Context 3 q.p.t n d :=
+  ⟨q.p.modulus, q.p.cache, q.p.hz,
+    HornerProgram.modelTable q.p.t q.p.model q.p.modulus q.p.cache,
+    q.u, q.J, q.width, q.widthLength⟩
+
+theorem sourceContextRun_eq {r Q n d : ℕ} (q : Factor.Spec r Q n d) :
+    sourceContextRun q = q.ctx := rfl
+
+/-- Use the same dispatch precedence as Factor.Spec.value: hash IDs,
+    then the optional marked clause, then the neutral branch. -/
+def sourceFactorKind {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (f : ℕ) : FactorKind 3 q.p.t n d :=
+  if h : f < q.rows.length then
+    .hash (HashInputProgram.Expansion.weightedRow q.p.t d q.source q.rows[f]) q.digits
+  else if q.marked && decide (f = q.rows.length) then
+    .marked q.markedClause
+  else .neutral
+
+/-- High incidences are constants. Low incidences use the original packed
+    polynomial rows and the shared correction mask. The assignment includes
+    the fixed high bits; it is the entire assembled ambient assignment. -/
+def sourceIncidenceRun {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H U : Finset (Fin n)) (x : Fin n → Bool) (f : ℕ) (j : Fin n) :
+    FactorRaw 3 q.p.t n d :=
+  let ops := SqrtLog.RingProgram.modelProgram q.p.t q.p.model q.p.modulus q.p.cache
+  if j ∈ H then
+    highIncidenceRun q.u q.J (if x j then ops.oneRun.1 else ops.zeroRun.1)
+  else
+    let rows := pairedCoefficientRows q.p q.ps q.packing n f j.val x
+    let h : rows.length = n := pairedCoefficientRows_length q f j.val x
+    let correction : Finset (Fin rows.length) :=
+      cast (congrArg (fun k => Finset (Fin k)) h.symm) U
+    reindexFactorRaw h
+      (lowIncidenceRun q.p.t q.p.model q.p.modulus q.p.cache
+        q.J (q.p.R+1) q.theta rows correction)
+
+theorem sourceIncidenceRun_good {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H U : Finset (Fin n)) (x : Fin n → Bool) (f : ℕ) (j : Fin n) :
+    TruncatedRingProgram.Good ∅ q.u q.J (sourceIncidenceRun q H U x f j) := by
+  unfold sourceIncidenceRun
+  split_ifs
+  · apply highIncidenceRun_good
+  · apply reindexFactorRaw_good
+    exact lowIncidenceRun_good q.p.t q.p.ht q.p.hd q.p.model q.p.modulus q.p.cache
+      q.u q.J (q.p.R+1) q.hu q.hJ q.theta _ _
+
+/-- One candidate's actual selected-factor product, without supplied
+    incidence dictionaries, expanded hash rows or idempotent digit arrays. -/
+def sourceProductRun {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H U : Finset (Fin n)) (x : Fin n → Bool) (ids : List ℕ) :
+    FactorRaw 3 q.p.t n d :=
+  let ops := SqrtLog.RingProgram.modelProgram q.p.t q.p.model q.p.modulus q.p.cache
+  let one := highIncidenceRun (n := n) q.u q.J ops.oneRun.1
+  factorProductRun (sourceContextRun q) q.minus one
+    (sourceIncidenceRun q H U x) (sourceFactorKind q) ids
+
+/-- Every selected-factor product retains an empty-support dictionary. -/
+theorem sourceProductRun_good {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H U : Finset (Fin n)) (x : Fin n → Bool) (ids : List ℕ) :
+    TruncatedRingProgram.Good ∅ q.u q.J (sourceProductRun q H U x ids) := by
+  unfold sourceProductRun
+  apply factorProductRun_good
+  · exact q.hu
+  · exact q.hJ
+  · apply highIncidenceRun_good
+  · exact sourceIncidenceRun_good q H U x
+
+/-- Candidate dictionary capacity remains independent of the number of
+    selected factors. This is not a time or peak-memory bound. -/
+theorem sourceProductRun_length_le {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H U : Finset (Fin n)) (x : Fin n → Bool) (ids : List ℕ) :
+    (sourceProductRun q H U x ids).length ≤ q.u * q.J :=
+  TruncatedRingProgram.empty_length_le (sourceProductRun_good q H U x ids)
+
+#print axioms pairedCoefficientRows_length
+#print axioms reindexFactorRaw_good
+#print axioms sourceContextRun_eq
+#print axioms sourceIncidenceRun_good
+#print axioms sourceProductRun_good
+#print axioms sourceProductRun_length_le
+
+end SourceProduct
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

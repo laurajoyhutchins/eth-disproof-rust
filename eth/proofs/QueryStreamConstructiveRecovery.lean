@@ -76,7 +76,7 @@ theorem readCountRun_correct (t : ℕ) (ht : 0 < t) {d : ℕ} (hd : 0 < d)
     readCountRun t hd c =
       a.decodeCount t ht ((SqrtLog.RingProgram.modelRing t ht hd a M cache).decode c) := by
   unfold readCountRun RingModel.Data.decodeCount
-  rw [SqrtLog.RingProgram.modelRing_readBase, SqrtLog.RingProgram.wordValue,
+  rw [SqrtLog.RingProgram.modelRing_readBase, wordValue,
     ZMod.val_natCast]
 
 /-- Recovery from actual ordered code arrays. All semantic assumptions are

@@ -546,7 +546,8 @@ theorem factorProductRun_good {p t n d : ℕ} [Fact p.Prime]
     (hone : TruncatedRingProgram.Good ∅ ctx.u ctx.J one)
     (hi : ∀ id v, TruncatedRingProgram.Good ∅ ctx.u ctx.J (incidence id v))
     (ids : List ℕ) :
-    TruncatedRingProgram.Good ∅ ctx.u ctx.J (factorProductRun ctx minus one incidence kind ids) := by
+    TruncatedRingProgram.Good ∅ ctx.u ctx.J
+      (factorProductRun ctx minus one incidence kind ids) := by
   induction ids with
   | nil => exact hone
   | cons id ids ih =>
@@ -566,10 +567,13 @@ theorem factorProductRun_correct {p t n d : ℕ} [Fact p.Prime] [CommRing R]
     (incidence : ℕ → Fin n → FactorRaw p t n d)
     (kind : ℕ → FactorKind p t n d)
     (hone : TruncatedRingProgram.rawValue ctx.u ctx.J
-      (SqrtLog.RingProgram.denote (SqrtLog.RingProgram.scalarRing p t ctx.modulus ctx.cache) scalar basis) one = 1)
+      (SqrtLog.RingProgram.denote
+        (SqrtLog.RingProgram.scalarRing p t ctx.modulus ctx.cache) scalar basis) one = 1)
     (ids : List ℕ) :
-    let f := SqrtLog.RingProgram.denote (SqrtLog.RingProgram.scalarRing p t ctx.modulus ctx.cache) scalar basis
-    TruncatedRingProgram.rawValue ctx.u ctx.J f (factorProductRun ctx minus one incidence kind ids) =
+    let f := SqrtLog.RingProgram.denote
+      (SqrtLog.RingProgram.scalarRing p t ctx.modulus ctx.cache) scalar basis
+    TruncatedRingProgram.rawValue ctx.u ctx.J f
+      (factorProductRun ctx minus one incidence kind ids) =
       (ids.map fun id => TruncatedRingProgram.rawValue ctx.u ctx.J f
         (factorRun ctx minus one (incidence id) (kind id))).prod := by
   dsimp only

@@ -10,3 +10,5 @@ OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramFactorSpec
 OAI.Algorithms.SubexponentialSAT.SqrtLog.PerturbationAssemblySourceStored
 OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorTableDenotation
 OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorAssignmentCorrect
+OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryJetSemantics
+OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.HeadSourceLocality

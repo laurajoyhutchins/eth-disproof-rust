@@ -2,6 +2,8 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.TruncatedRingProgram
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.RingProgramModel
 import Mathlib.Algebra.BigOperators.NatAntidiagonal
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.AttainedSignatures
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryProducerSpace
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorEvaluationSpace
 
 /-!
 # Constructive coded arithmetic for the QueryStream leaf
@@ -442,5 +444,148 @@ example : restrictedGate (fun (_ : Fin 1) (_ : Fin 1) => (1 : ℤ)) 0 ∅ 1 = fa
 #print axioms restrictedHeadScan_correct
 
 end RestrictedHead
+
+
+section SpecializedFactors
+
+open OAI OAI.Algorithms.SubexponentialSAT.SqrtLog
+open SqrtLog.LeafProgram HashCircuitProgram HashCircuitProgram.Native
+open IdempotentApplyProgram.Steps MomentsProgram TruncatedRingProgram
+
+abbrev FactorRaw (p t n d : ℕ) := List (Product.Entry n (baseWidth p t) d)
+
+/-- The source's specialization is performed before any factor multiplication.
+    Duplicate origin keys are summed, not discarded. -/
+def specializeIncidence (p t : ℕ) [Fact p.Prime]
+    (M : SubexpPreparedQuartic.Modulus p t) (cache : SqrtLog.RingProgram.ScalarCache p t)
+    {n d : ℕ} (U : Finset (Fin n)) (source : FactorRaw p t n d) :
+    FactorRaw p t n d :=
+  Normalize.run p t M cache (HeadEvaluation.specializeEntries U source) []
+
+theorem specializeIncidence_good (p t : ℕ) [Fact p.Prime]
+    (M : SubexpPreparedQuartic.Modulus p t) (cache : SqrtLog.RingProgram.ScalarCache p t)
+    {n d u J : ℕ} (U : Finset (Fin n)) (source : FactorRaw p t n d)
+    (hs : ∀ a ∈ source, Product.ValidKey Finset.univ u J a.1) :
+    TruncatedRingProgram.Good ∅ u J (specializeIncidence p t M cache U source) := by
+  exact TruncatedRingProgram.normalize_good p t M cache ∅ u J _
+    [] (QueryProducerSpace.specialized_valid U source hs) TruncatedRingProgram.Good.nil
+
+theorem specializeIncidence_correct (p t : ℕ) [Fact p.Prime]
+    (M : SubexpPreparedQuartic.Modulus p t) (cache : SqrtLog.RingProgram.ScalarCache p t)
+    {n d : ℕ} [CommRing R] (scalar : ZMod (p ^ t) →+* R) (basis : Fin d → R)
+    (u J : ℕ) (U : Finset (Fin n)) (source : FactorRaw p t n d) :
+    let f := SqrtLog.RingProgram.denote (SqrtLog.RingProgram.scalarRing p t M cache) scalar basis
+    TruncatedRingProgram.rawValue u J f (specializeIncidence p t M cache U source) =
+      Dense.ofPolynomial u J (Moments.jetEval
+        (fun v => if v ∈ U then (1 : R) else 0)
+        (by intro v; split <;> simp) (TruncatedRingProgram.rawDenote f source)) :=
+  QueryProducerSpace.normalized_specialization_dense p t M cache scalar basis u J U source
+
+/-- The source dispatch distinguishes hash indicators, the marked clause,
+    and neutral factor IDs. Expanded hash rows and idempotent digits are
+    original upstream types, not replacement Boolean truth tables. -/
+inductive FactorKind (p t n d : ℕ) where
+  | hash (ws : List (Row.WeightedClause n (baseWidth p t) d))
+      (digits : List (IdempotentApplyProgram.Triple (SqrtLog.RingProgram.ScalarCode p t)))
+  | marked (ls : List (SAT.Literal (Fin n)))
+  | neutral
+
+/-- Input incidence records are already specialized, as in the actual
+    FactorTableNative path. The original arithmetic is reused directly. -/
+def factorRun {p t n d : ℕ} [Fact p.Prime]
+    (ctx : Context p t n d)
+    (minus : SqrtLog.RingProgram.Code (Word (baseWidth p t)) d)
+    (one : FactorRaw p t n d) (incidence : Fin n → FactorRaw p t n d) :
+    FactorKind p t n d → FactorRaw p t n d
+  | .hash ws digits => Indicator.result ctx minus one incidence ws digits
+  | .marked ls => FactorServices.clauseResult ctx minus one incidence ls
+  | .neutral => one
+
+theorem factorRun_good {p t n d : ℕ} [Fact p.Prime]
+    (ctx : Context p t n d) (hu : 0 < ctx.u) (hJ : 0 < ctx.J)
+    (minus : SqrtLog.RingProgram.Code (Word (baseWidth p t)) d)
+    (one : FactorRaw p t n d) (incidence : Fin n → FactorRaw p t n d)
+    (hone : TruncatedRingProgram.Good ∅ ctx.u ctx.J one)
+    (hi : ∀ v, TruncatedRingProgram.Good ∅ ctx.u ctx.J (incidence v))
+    (kind : FactorKind p t n d) :
+    TruncatedRingProgram.Good ∅ ctx.u ctx.J (factorRun ctx minus one incidence kind) := by
+  have ho : NativeSemantics.Good ∅ ctx.u ctx.J one := ⟨hone.valid, hone.nodup⟩
+  have hv (v : Fin n) : NativeSemantics.Good ∅ ctx.u ctx.J (incidence v) :=
+    ⟨(hi v).valid, (hi v).nodup⟩
+  cases kind with
+  | hash ws digits =>
+    have h := FactorEvaluationSpace.result_good ctx hu hJ minus one incidence ho hv ws digits
+    exact ⟨h.valid, h.nodup⟩
+  | marked ls =>
+    have h := FactorEvaluationSpace.clauseResult_good ctx minus one incidence ho hv ls
+    exact ⟨h.valid, h.nodup⟩
+  | neutral => exact hone
+
+/-- Fold the selected factors using the original empty-support Product.run.
+    Each factor has its own incidence generator; only the accumulated product
+    crosses the recursive boundary. This is the numerical candidate consumed
+    by the restricted head scan, given actual factor inputs. -/
+def factorProductRun {p t n d : ℕ} [Fact p.Prime]
+    (ctx : Context p t n d)
+    (minus : SqrtLog.RingProgram.Code (Word (baseWidth p t)) d)
+    (one : FactorRaw p t n d)
+    (incidence : ℕ → Fin n → FactorRaw p t n d)
+    (kind : ℕ → FactorKind p t n d) :
+    List ℕ → FactorRaw p t n d
+  | [] => one
+  | id :: ids => Product.run p t ctx.modulus ctx.cache ctx.table ctx.u ctx.J
+      (factorRun ctx minus one (incidence id) (kind id))
+      (factorProductRun ctx minus one incidence kind ids) []
+
+theorem factorProductRun_good {p t n d : ℕ} [Fact p.Prime]
+    (ctx : Context p t n d) (hu : 0 < ctx.u) (hJ : 0 < ctx.J)
+    (minus : SqrtLog.RingProgram.Code (Word (baseWidth p t)) d)
+    (one : FactorRaw p t n d)
+    (incidence : ℕ → Fin n → FactorRaw p t n d)
+    (kind : ℕ → FactorKind p t n d)
+    (hone : TruncatedRingProgram.Good ∅ ctx.u ctx.J one)
+    (hi : ∀ id v, TruncatedRingProgram.Good ∅ ctx.u ctx.J (incidence id v))
+    (ids : List ℕ) :
+    TruncatedRingProgram.Good ∅ ctx.u ctx.J (factorProductRun ctx minus one incidence kind ids) := by
+  induction ids with
+  | nil => exact hone
+  | cons id ids ih =>
+    exact TruncatedRingProgram.product_good p t ctx.modulus ctx.cache ctx.table ∅ ctx.u ctx.J
+      _ _ (factorRun_good ctx hu hJ minus one (incidence id) hone (hi id) (kind id)) ih
+
+/-- The product recurrence has exactly the decoded product semantics of the
+    executed native factor arithmetic. The interpretation of each source
+    factor and construction of its incidence rows are separate obligations. -/
+theorem factorProductRun_correct {p t n d : ℕ} [Fact p.Prime] [CommRing R]
+    (ctx : Context p t n d)
+    (scalar : ZMod (p ^ t) →+* R) (basis : Fin d → R)
+    (htable : ∀ i j, basis i * basis j =
+      ∑ k, scalar (wordValue p t (ctx.table i j k)) * basis k)
+    (minus : SqrtLog.RingProgram.Code (Word (baseWidth p t)) d)
+    (one : FactorRaw p t n d)
+    (incidence : ℕ → Fin n → FactorRaw p t n d)
+    (kind : ℕ → FactorKind p t n d)
+    (hone : TruncatedRingProgram.rawValue ctx.u ctx.J
+      (SqrtLog.RingProgram.denote (SqrtLog.RingProgram.scalarRing p t ctx.modulus ctx.cache) scalar basis) one = 1)
+    (ids : List ℕ) :
+    let f := SqrtLog.RingProgram.denote (SqrtLog.RingProgram.scalarRing p t ctx.modulus ctx.cache) scalar basis
+    TruncatedRingProgram.rawValue ctx.u ctx.J f (factorProductRun ctx minus one incidence kind ids) =
+      (ids.map fun id => TruncatedRingProgram.rawValue ctx.u ctx.J f
+        (factorRun ctx minus one (incidence id) (kind id))).prod := by
+  dsimp only
+  induction ids with
+  | nil => exact hone
+  | cons id ids ih =>
+    rw [factorProductRun, TruncatedRingProgram.product_dense p t ctx.modulus ctx.cache
+      scalar basis ctx.table htable ctx.u ctx.J, ih]
+    rfl
+
+#print axioms specializeIncidence_good
+#print axioms specializeIncidence_correct
+#print axioms factorRun_good
+#print axioms factorProductRun_good
+#print axioms factorProductRun_correct
+
+end SpecializedFactors
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

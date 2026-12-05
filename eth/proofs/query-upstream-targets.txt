@@ -9,3 +9,4 @@ OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorEvaluationSpace
 OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramFactorSpec
 OAI.Algorithms.SubexponentialSAT.SqrtLog.PerturbationAssemblySourceStored
 OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorTableDenotation
+OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorAssignmentCorrect

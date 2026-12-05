@@ -59,7 +59,7 @@ theorem rowRun_covers {m depth : ℕ} (hm : 0 < m) (h : Candidate m depth) :
 
 section Checked
 
-variable {R : Type*}
+variable {R : Type}
 
 /-- Unlike a defaulted score, none prevents the candidate from winning. -/
 def scanRun (evaluate : R → Option ℕ) (candidate : ℕ → R) :

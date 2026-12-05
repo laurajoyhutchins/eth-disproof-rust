@@ -1,4 +1,5 @@
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DifferencePairs
+import OAI.Algorithms.SubexponentialSAT.SqrtLog.RingProgramModel
 
 /-!
 # Constructive signed-pair traversal from the original QueryStream source
@@ -180,5 +181,80 @@ example : weightedSum (fun w => if w.countP Option.isSome == 1
 #print axioms signedSum_eq_pairFamily
 #print axioms differenceSign_encodePair
 #print axioms signedSum_eq_original_difference
+
+
+section CodedContraction
+
+open SubexpSymbolicCost
+
+variable {C R : Type*}
+
+/-- Apply the original pair sign using only the represented ring's
+    executable negation. No conversion of a semantic coefficient is needed. -/
+def signedCode (ops : RingProgram C) : List (Option Bool) → C → C
+  | [], c => c
+  | b :: bs, c =>
+    let out := signedCode ops bs c
+    if b == some false then (ops.negRun out).1 else out
+
+/-- Decoding the physical sign operations gives the original parity sign. -/
+theorem signedCode_correct [CommRing R] (ops : RepresentedRing C R)
+    (pair : List (Option Bool)) (c : C) :
+    ops.decode (signedCode ops.program pair c) =
+      (-1 : R) ^ pair.countP (fun x => x == some false) * ops.decode c := by
+  induction pair with
+  | nil => simp [signedCode]
+  | cons b bs ih =>
+    by_cases h : (b == some false) = true
+    · simp [signedCode, List.countP_cons, h, ops.neg_correct, ih, pow_succ', mul_assoc]
+    · simp [signedCode, List.countP_cons, h, ih]
+
+/-- Source pair contraction over represented coefficient words. The finite
+    fold operates on codes, while the semantic ring is used only in proofs. -/
+def codedPairRun (ops : RingProgram C) (n J : ℕ)
+    (coefficient : List (Option Bool) → C) : C :=
+  DifferencePairs.fold
+    (fun pair acc => (ops.addRun acc (signedCode ops pair (coefficient pair))).1)
+    n J [] ops.zeroRun.1
+
+theorem codedPairRun_correct [CommRing R] (ops : RepresentedRing C R)
+    (n J : ℕ) (coefficient : List (Option Bool) → C) :
+    ops.decode (codedPairRun ops.program n J coefficient) =
+      ∑ p ∈ BooleanDifferences.pairFamily n J,
+        (-1 : R) ^ (DifferencePairs.encodePair p.1 p.2).countP
+          (fun x => x == some false) * ops.decode (coefficient
+            (DifferencePairs.encodePair p.1 p.2)) := by
+  have h := DifferencePairs.fold_decode_sum
+    (visit := fun pair acc =>
+      (ops.addRun acc (signedCode ops.program pair (coefficient pair))).1)
+    (decode := ops.decode) (P := fun _ : C => True)
+    (f := fun pair =>
+      (-1 : R) ^ pair.countP (fun x => x == some false) * ops.decode (coefficient pair))
+    (n := n) (J := J) (acc := ops.zeroRun.1) trivial
+    (by
+      intro pair _ acc _
+      exact ⟨trivial, by rw [ops.add_correct, signedCode_correct]⟩)
+  simpa [codedPairRun, ops.zero_correct] using h.2
+
+/-- The pointwise output interface is deliberately not a claim of shared
+    traversal across Taylor coordinates or a peak-space certificate. -/
+def codedPairCoefficients (ops : RingProgram C) (n J k : ℕ)
+    (coefficient : List (Option Bool) → Fin k → C) : Fin k → C :=
+  fun i => codedPairRun ops n J (fun pair => coefficient pair i)
+
+theorem codedPairCoefficients_correct [CommRing R] (ops : RepresentedRing C R)
+    (n J k : ℕ) (coefficient : List (Option Bool) → Fin k → C) (i : Fin k) :
+    ops.decode (codedPairCoefficients ops.program n J k coefficient i) =
+      ∑ p ∈ BooleanDifferences.pairFamily n J,
+        (-1 : R) ^ (DifferencePairs.encodePair p.1 p.2).countP
+          (fun x => x == some false) *
+          ops.decode (coefficient (DifferencePairs.encodePair p.1 p.2) i) :=
+  codedPairRun_correct ops n J (fun pair => coefficient pair i)
+
+#print axioms signedCode_correct
+#print axioms codedPairRun_correct
+#print axioms codedPairCoefficients_correct
+
+end CodedContraction
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructivePairs

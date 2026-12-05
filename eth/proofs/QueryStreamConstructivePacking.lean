@@ -11,7 +11,7 @@ packing unchanged. No new packing heuristic is introduced.
 
 namespace OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructivePacking
 
-open SqrtLog MulticolorTypes Subexp
+open SqrtLog MulticolorTypes Subexp Subexp.ConstructivePacking
 open scoped BigOperators
 
 /-- Total decoding with a bounded color index. Only well-formed original
@@ -25,15 +25,18 @@ def decodeTypeRun {r Q D : ℕ} (hr : 0 < r) (bits : List Bool) :
 theorem decodeTypeRun_encode {r Q D : ℕ} (hr : 0 < r)
     (u : UniversalType r Q D) :
     decodeTypeRun hr (CollisionProgram.encodeType u) = u := by
-  rw [← TypeEnumeration.ofWords_registerWord u]
-  congr 1
-  funext a t
-  apply Fin.ext
-  change (∑ g : Fin r,
-    if (CollisionProgram.encodeType u).getD
-      ((a.val * Q + t.val) * r + g.val) false then g.val else 0) % r = _
-  simp_rw [TypeEnumeration.encodeType_getD]
-  simp [Nat.mod_eq_of_lt (CollisionProgram.registerWord u a t).isLt]
+  calc
+    _ = TypeEnumeration.ofWords (CollisionProgram.registerWord u) := by
+      unfold decodeTypeRun
+      apply congrArg TypeEnumeration.ofWords
+      funext a t
+      apply Fin.ext
+      change (∑ g : Fin r,
+        if (CollisionProgram.encodeType u).getD
+          ((a.val * Q + t.val) * r + g.val) false then g.val else 0) % r = _
+      simp_rw [TypeEnumeration.encodeType_getD]
+      simp [Nat.mod_eq_of_lt (CollisionProgram.registerWord u a t).isLt]
+    _ = u := TypeEnumeration.ofWords_registerWord u
 
 /-- Decode every byte record in precisely the source's order. -/
 def typesRun {r Q : ℕ} (hr : 0 < r) (D : ℕ) :
@@ -81,7 +84,8 @@ theorem wordsRun_bytes {r Q : ℕ} (hr : 0 < r) :
       AssignmentAlphabetSemantics.wordBytes r Q := by
   unfold wordsRun
   rw [List.map_map]
-  apply List.map_id_fun'
+  conv_rhs => rw [← List.map_id (AssignmentAlphabetSemantics.wordBytes r Q)]
+  apply List.map_congr_left
   intro b hb
   obtain ⟨w, rfl⟩ := AssignmentAlphabetSemantics.wordBytes_mem_encode hr b hb
   simp [Function.comp_def, decodeWordRun_encode]

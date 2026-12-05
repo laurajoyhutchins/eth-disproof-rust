@@ -7,6 +7,7 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryIncidenceSpace
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LayoutSourceRowsProgramSourceMeaning
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorEvaluationSpace
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramFactorSpec
+import OAI.Algorithms.SubexponentialSAT.SqrtLog.PerturbationAssemblySourceStored
 
 /-!
 # Constructive coded arithmetic for the QueryStream leaf
@@ -1044,5 +1045,76 @@ theorem sourceLeafRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
 #print axioms sourceLeafRun_correct
 
 end SourceHeadLeaf
+
+
+section SourceCorrespondence
+
+open SqrtLog LayoutProgram Subexp.ConstructivePacking MulticolorTypes
+open MomentsProgram
+
+private theorem coeffList_get {A : Type*} [CommRing A] (xs : List A)
+    (j : ℕ) (hj : j < xs.length) : PolynomialAlgorithm.coeff xs j = xs[j] := by
+  induction xs generalizing j with
+  | nil => simp at hj
+  | cons x xs ih =>
+    cases j with
+    | zero => rfl
+    | succ j => exact ih j (by simpa using hj)
+
+/-- Upgrade the qualified coefficient theorem to equality of entire source
+    polynomials. The source degree bound handles all omitted coefficients. -/
+theorem coefficientRowRun_polynomial {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) :
+    PerturbationProgram.polynomial p.ops
+      (coefficientRowRun p ps P ambient factor literal owner) =
+      LayoutSourceRowsProgram.sourceRowFamily ps ambient factor literal
+        (LayoutSourceRowsProgram.totalPackedSource p P) owner := by
+  ext j
+  rw [PerturbationProgram.polynomial, PolynomialAlgorithm.coeff_denote]
+  by_cases hj : j < p.R+1
+  · rw [coeffList_get _ j (by
+      simp [SubexpDensePolynomial.decodeList, coefficientRowRun_length, hj])]
+    simpa [SubexpDensePolynomial.decodeList] using
+      coefficientRowRun_correct p ps P ambient factor literal owner ⟨j, hj⟩
+  · rw [PolynomialAlgorithm.coeff_eq_zero_of_length_le _ j (by
+      simp [SubexpDensePolynomial.decodeList, coefficientRowRun_length]
+      omega)]
+    symm
+    apply Polynomial.coeff_eq_zero_of_natDegree_lt
+    have hb := sourceRowFamily_degree_bound p ps P ambient factor literal owner
+    omega
+
+/-- The generated row/assignment pairs instantiate the original
+    nativeStored_fixed_rows theorem with no supplied polynomial witness. -/
+theorem pairedCoefficientRows_incidence {r Q n d : ℕ} (q : LeafProgram.Factor.Spec r Q n d)
+    (f j : ℕ) (x : Fin n → Bool) :
+    let rows := pairedCoefficientRows q.p q.ps q.packing n f j x
+    let h := pairedCoefficientRows_length q f j x
+    PerturbationAssembly.castJet h
+      (PerturbationAssembly.nativeStored q.p.t q.p.ht q.p.hd q.p.model q.p.modulus
+        q.p.cache q.u q.J (q.p.R+1) q.hu q.hJ q.theta rows).denote =
+      Squarefree.canonical q.u q.J (Moments.incidenceJet
+        (PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n f j)
+        (q.p.ops.decode q.theta)
+        (∑ v : Fin n,
+          (PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n f j v).eval
+            (q.p.ops.decode q.theta) * (if x v then 1 else 0))) := by
+  dsimp only
+  apply PerturbationAssembly.nativeStored_fixed_rows
+  · intro i
+    have hi : i.val < n := by
+      have h := i.isLt
+      rw [pairedCoefficientRows_length] at h
+      exact h
+    simpa [pairedCoefficientRows, PerturbationAssembly.fixedSourceRow] using
+      coefficientRowRun_polynomial q.p q.ps q.packing n f j i.val
+  · intro i
+    simp [pairedCoefficientRows]
+
+#print axioms coefficientRowRun_polynomial
+#print axioms pairedCoefficientRows_incidence
+
+end SourceCorrespondence
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

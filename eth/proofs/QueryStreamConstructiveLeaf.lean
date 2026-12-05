@@ -914,10 +914,11 @@ def sourceIncidenceRun {r Q n d : ℕ} (q : Factor.Spec r Q n d)
 theorem sourceIncidenceRun_good {r Q n d : ℕ} (q : Factor.Spec r Q n d)
     (H U : Finset (Fin n)) (x : Fin n → Bool) (f : ℕ) (j : Fin n) :
     TruncatedRingProgram.Good ∅ q.u q.J (sourceIncidenceRun q H U x f j) := by
-  unfold sourceIncidenceRun
-  split_ifs
-  · apply highIncidenceRun_good
-  · apply reindexFactorRaw_good
+  by_cases hj : j ∈ H
+  · simp only [sourceIncidenceRun, if_pos hj]
+    apply highIncidenceRun_good
+  · simp only [sourceIncidenceRun, if_neg hj]
+    apply reindexFactorRaw_good
     exact lowIncidenceRun_good q.p.t q.p.ht q.p.hd q.p.model q.p.modulus q.p.cache
       q.u q.J (q.p.R+1) q.hu q.hJ q.theta _ _
 
@@ -935,12 +936,13 @@ def sourceProductRun {r Q n d : ℕ} (q : Factor.Spec r Q n d)
 theorem sourceProductRun_good {r Q n d : ℕ} (q : Factor.Spec r Q n d)
     (H U : Finset (Fin n)) (x : Fin n → Bool) (ids : List ℕ) :
     TruncatedRingProgram.Good ∅ q.u q.J (sourceProductRun q H U x ids) := by
-  unfold sourceProductRun
-  apply factorProductRun_good
-  · exact q.hu
-  · exact q.hJ
-  · apply highIncidenceRun_good
-  · exact sourceIncidenceRun_good q H U x
+  let ops := SqrtLog.RingProgram.modelProgram q.p.t q.p.model q.p.modulus q.p.cache
+  let one := highIncidenceRun (n := n) q.u q.J ops.oneRun.1
+  have hone : TruncatedRingProgram.Good ∅ (sourceContextRun q).u (sourceContextRun q).J one :=
+    highIncidenceRun_good _ _ _
+  exact factorProductRun_good (sourceContextRun q) q.hu q.hJ q.minus one
+    (sourceIncidenceRun q H U x) (sourceFactorKind q) hone
+    (sourceIncidenceRun_good q H U x) ids
 
 /-- Candidate dictionary capacity remains independent of the number of
     selected factors. This is not a time or peak-memory bound. -/

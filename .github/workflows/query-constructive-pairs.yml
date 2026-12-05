@@ -7,7 +7,16 @@ on:
       - 'eth/proofs/QueryStreamConstructiveSignatures.lean'
       - 'eth/proofs/QueryStreamConstructiveLeaf.lean'
       - '.github/workflows/query-constructive-pairs.yml'
+      - 'instrumentation/lean-env/lean-toolchain'
+      - 'instrumentation/lean-env/lakefile.lean'
+      - 'instrumentation/lean-env/lake-manifest.json'
+      - 'eth/proofs/query-upstream-targets.txt'
   workflow_dispatch:
+    inputs:
+      clean_dependencies:
+        description: Rebuild the pinned upstream dependency closure without the project build cache
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,22 +64,80 @@ jobs:
           lint: false
           mk_all-check: false
 
-      - name: Verify source and kernel-check the constructive pair results
+      - name: Verify immutable dependency inputs
         shell: bash
         run: |
           set -euo pipefail
           test "$(git -C instrumentation/lean-env/.lake/packages/mathlib rev-parse HEAD)" = "$ORIGINAL_MATHLIB_SHA"
+          git diff --exit-code -- instrumentation/lean-env/lean-toolchain instrumentation/lean-env/lakefile.lean instrumentation/lean-env/lake-manifest.json
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import subprocess
+          root = pathlib.Path("instrumentation/lean-env")
+          manifest = json.loads((root / "lake-manifest.json").read_text())
+          for package in manifest["packages"]:
+              assert package["type"] == "git", package
+              checkout = root / ".lake/packages" / package["name"]
+              actual = subprocess.check_output(
+                  ["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True
+              ).strip()
+              if actual != package["rev"]:
+                  raise RuntimeError(f"{package['name']}: {actual} != {package['rev']}")
+              subprocess.run(
+                  ["git", "-C", str(checkout), "diff", "--exit-code", "HEAD", "--"],
+                  check=True,
+              )
+          PY
+
+      - name: Restore pinned upstream build only
+        id: upstream-cache
+        if: ${{ !inputs.clean_dependencies }}
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: instrumentation/lean-env/.lake/build
+          key: query-upstream-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json', 'eth/proofs/query-upstream-targets.txt') }}
+
+      - name: Build pinned upstream dependency closure
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd instrumentation/lean-env
+          if [[ "${{ inputs.clean_dependencies }}" == true ]]; then
+            rm -rf .lake/build
+          fi
+          start=$SECONDS
+          mapfile -t targets < "$GITHUB_WORKSPACE/eth/proofs/query-upstream-targets.txt"
+          lake -K maxJobs=2 build "${targets[@]}"
+          echo "QUERY_UPSTREAM_BUILD_SECONDS=$((SECONDS-start))" >> "$GITHUB_STEP_SUMMARY"
+          du -sh .lake/build
+          echo 'QUERY_UPSTREAM_DEPENDENCIES=BUILT' >> "$GITHUB_STEP_SUMMARY"
+
+      # Save BEFORE checking any project proof. No candidate proof objects
+      # enter the dependency cache, even on a failed candidate proof run.
+      - name: Save pinned upstream build only
+        if: ${{ !inputs.clean_dependencies && steps.upstream-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: instrumentation/lean-env/.lake/build
+          key: ${{ steps.upstream-cache.outputs.cache-primary-key }}
+
+      - name: Verify source and kernel-check the constructive pair results
+        shell: bash
+        run: |
+          set -euo pipefail
           if grep -nE '\b(sorry|admit)\b' eth/proofs/QueryStreamConstructivePairs.lean eth/proofs/QueryStreamConstructiveSignatures.lean eth/proofs/QueryStreamConstructiveLeaf.lean; then
             echo 'No admitted proofs allowed' >&2
             exit 1
           fi
+          start=$SECONDS
           (
             cd instrumentation/lean-env
-            lake -K maxJobs=2 build OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DifferencePairs OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.SignatureTupleTraversal OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.TruncatedRingProgram OAI.Algorithms.SubexponentialSAT.SqrtLog.RingProgramModel OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryProducerSpace OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryIncidenceSpace OAI.Algorithms.SubexponentialSAT.SqrtLog.LayoutSourceRowsProgramSourceMeaning OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorEvaluationSpace OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramFactorSpec
             lake env lean "$GITHUB_WORKSPACE/eth/proofs/QueryStreamConstructivePairs.lean"
             lake env lean "$GITHUB_WORKSPACE/eth/proofs/QueryStreamConstructiveSignatures.lean"
             lake env lean "$GITHUB_WORKSPACE/eth/proofs/QueryStreamConstructiveLeaf.lean"
           )
+          echo "QUERY_CANDIDATE_KERNEL_CHECK_SECONDS=$((SECONDS-start))" >> "$GITHUB_STEP_SUMMARY"
           echo 'QUERY_SOURCE_ORDERED_PAIR_CONTRACTION=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
           echo 'QUERY_SELECTED_SOURCE_PRODUCT=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
           echo 'QUERY_PACKED_SOURCE_ROWS=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"

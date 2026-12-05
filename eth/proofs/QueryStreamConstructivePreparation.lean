@@ -22,8 +22,8 @@ def normalizeRun {n : ℕ} (F : CNF (Fin n)) : ExecQuantitativeSparsify.Formula 
   ExecCNF.normalize Literal.negate (ExecQuantitativeSparsify.formulaList F)
 
 theorem normalizeRun_eval {n : ℕ} (F : CNF (Fin n)) (x : Assignment (Fin n)) :
-    CNF.eval (ExecCNF.formulaSet (normalizeRun F)) x =
-      CNF.eval (ExecCNF.formulaSet (ExecQuantitativeSparsify.formulaList F)) x :=
+    CNF.eval x (ExecCNF.formulaSet (normalizeRun F)) =
+      CNF.eval x (ExecCNF.formulaSet (ExecQuantitativeSparsify.formulaList F)) :=
   ExecCNF.eval_normalize x _
 
 /-- Little-endian encoding via the original executable carry operation.

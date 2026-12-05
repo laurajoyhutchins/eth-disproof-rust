@@ -108,6 +108,7 @@ theorem packingRun_eq (p : PackingCallerProgram.Problem)
     LayoutProgram.NativePacking.addressSpec LayoutProgram.NativePacking.Spec.suffix
     LayoutProgram.PackLabels.Spec.packing
   simp only [finiteTypesRun_eq]
+  rfl
 
 #print axioms decodeTypeRun_encode
 #print axioms typesRun_eq

@@ -12,3 +12,6 @@ OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorTableDenotation
 OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorAssignmentCorrect
 OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryJetSemantics
 OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.HeadSourceLocality
+OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryVisitorHead
+OAI.Algorithms.SubexponentialSAT.SqrtLog.PackingIncidenceInputAddressed
+OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafStatisticsSemanticsEnumeration

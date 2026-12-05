@@ -3,6 +3,7 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLog.RingProgramModel
 import Mathlib.Algebra.BigOperators.NatAntidiagonal
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.AttainedSignatures
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryProducerSpace
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryIncidenceSpace
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorEvaluationSpace
 
 /-!
@@ -589,6 +590,92 @@ theorem factorProductRun_correct {p t n d : ℕ} [Fact p.Prime] [CommRing R]
 #print axioms factorRun_good
 #print axioms factorProductRun_good
 #print axioms factorProductRun_correct
+
+
+/-- Compute the baseline and emitted incidence dictionary from paired
+    polynomial rows, then immediately specialize the shared correction. -/
+def lowIncidenceRun (t : ℕ) {d : ℕ} (model : RingModel.Data d)
+    (M : SubexpPreparedQuartic.Modulus 3 t)
+    (cache : SqrtLog.RingProgram.ScalarCache 3 t)
+    (J N : ℕ) (theta : DensePolynomialProgram.Coeff (baseWidth 3 t) d)
+    (rows : List (DensePolynomialProgram.Fixed.Array (baseWidth 3 t) d N × Bool))
+    (U : Finset (Fin rows.length)) : FactorRaw 3 t rows.length d :=
+  specializeIncidence 3 t M cache U
+    (QueryProducerSpace.emittedSource t model M cache J N theta rows)
+
+/-- The actual emitter supplies valid origin and singleton keys. -/
+theorem lowIncidenceRun_good (t : ℕ) (ht : 0 < t) {d : ℕ} (hd : 0 < d)
+    (model : RingModel.Data d) (M : SubexpPreparedQuartic.Modulus 3 t)
+    (cache : SqrtLog.RingProgram.ScalarCache 3 t)
+    (u J N : ℕ) (hu : 0 < u) (hJ : 0 < J)
+    (theta : DensePolynomialProgram.Coeff (baseWidth 3 t) d)
+    (rows : List (DensePolynomialProgram.Fixed.Array (baseWidth 3 t) d N × Bool))
+    (U : Finset (Fin rows.length)) :
+    TruncatedRingProgram.Good ∅ u J (lowIncidenceRun t model M cache J N theta rows U) := by
+  unfold lowIncidenceRun
+  apply specializeIncidence_good
+  unfold QueryProducerSpace.emittedSource
+  let ops := SqrtLog.RingProgram.modelRing t ht hd model M cache
+  simpa only [ops, SqrtLog.RingProgram.modelRing_program] using
+    (QueryProducerSpace.incidence_valid ops u J hu hJ theta
+      (PerturbationBetaProgram.runValue t model M cache theta
+        (PerturbationAssembly.pairedRows rows))
+      (fun v : Fin rows.length => rows[v].1.val))
+
+/-- Exact incidence-jet semantics, including the computed baseline. -/
+theorem lowIncidenceRun_correct (t : ℕ) (ht : 0 < t) {d : ℕ} (hd : 0 < d)
+    (model : RingModel.Data d) (M : SubexpPreparedQuartic.Modulus 3 t)
+    (cache : SqrtLog.RingProgram.ScalarCache 3 t)
+    (u J N : ℕ) (hu : 0 < u) (hJ : 0 < J)
+    (theta : DensePolynomialProgram.Coeff (baseWidth 3 t) d)
+    (rows : List (DensePolynomialProgram.Fixed.Array (baseWidth 3 t) d N × Bool))
+    (U : Finset (Fin rows.length)) :
+    let ops := SqrtLog.RingProgram.modelRing t ht hd model M cache
+    let beta := PerturbationBetaProgram.runValue t model M cache theta
+      (PerturbationAssembly.pairedRows rows)
+    TruncatedRingProgram.rawValue u J ops.decode
+      (lowIncidenceRun t model M cache J N theta rows U) =
+      Dense.ofPolynomial u J (Moments.jetEval
+        (fun v => if v ∈ U then (1 : model.O t) else 0)
+        (by intro v; split <;> simp)
+        (Moments.incidenceJet
+          (fun v : Fin rows.length => PerturbationProgram.polynomial ops (rows[v].1.val))
+          (ops.decode theta) (ops.decode beta))) := by
+  simpa only [lowIncidenceRun, specializeIncidence, QueryProducerSpace.emittedSource,
+    SqrtLog.RingProgram.modelRing_program] using
+    (QueryProducerSpace.normalized_incidence_dense t ht hd model M cache u J hu hJ U theta
+      (PerturbationBetaProgram.runValue t model M cache theta
+        (PerturbationAssembly.pairedRows rows))
+      (fun v : Fin rows.length => rows[v].1.val))
+
+/-- Bound retained dictionary entries, not peak runtime allocation. -/
+theorem lowIncidenceRun_length_le (t : ℕ) (ht : 0 < t) {d : ℕ} (hd : 0 < d)
+    (model : RingModel.Data d) (M : SubexpPreparedQuartic.Modulus 3 t)
+    (cache : SqrtLog.RingProgram.ScalarCache 3 t)
+    (u J N : ℕ) (hu : 0 < u) (hJ : 0 < J)
+    (theta : DensePolynomialProgram.Coeff (baseWidth 3 t) d)
+    (rows : List (DensePolynomialProgram.Fixed.Array (baseWidth 3 t) d N × Bool))
+    (U : Finset (Fin rows.length)) :
+    (lowIncidenceRun t model M cache J N theta rows U).length ≤ u * J :=
+  TruncatedRingProgram.empty_length_le
+    (lowIncidenceRun_good t ht hd model M cache u J N hu hJ theta rows U)
+
+/-- The high-variable branch retains a fixed Boolean ring code. -/
+def highIncidenceRun {t n d : ℕ} (u J : ℕ)
+    (c : SqrtLog.RingProgram.Code (Word (baseWidth 3 t)) d) :
+    FactorRaw 3 t n d :=
+  SqrtLog.Squarefree.Sparse.constant u J c
+
+/-- Constant keys respect both truncation bounds. -/
+theorem highIncidenceRun_good {t n d : ℕ} (u J : ℕ)
+    (c : SqrtLog.RingProgram.Code (Word (baseWidth 3 t)) d) :
+    TruncatedRingProgram.Good ∅ u J (highIncidenceRun (n := n) u J c) :=
+  TruncatedRingProgram.constant_good u J c
+
+#print axioms lowIncidenceRun_good
+#print axioms lowIncidenceRun_correct
+#print axioms lowIncidenceRun_length_le
+#print axioms highIncidenceRun_good
 
 end SpecializedFactors
 

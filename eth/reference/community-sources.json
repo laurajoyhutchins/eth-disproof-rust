@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "original": {
+    "repository": "https://github.com/openai/math",
+    "revision": "4eaee87548250b2682affda7d05d947c05554bae"
+  },
+  "sources": [
+    {
+      "id": "zeng",
+      "repository": "https://github.com/ArtificialZeng/openai-math-audit",
+      "revision": "4a88f4c68b2a57c1a497f74909f08e29f3b6b1de",
+      "license": "MIT; derived OpenAI portions Apache-2.0",
+      "entry": "eth/impl/pipeline.py",
+      "role": "modular interpolation and measurement separation oracle",
+      "state": "pinned; qualification pending"
+    },
+    {
+      "id": "tuzun",
+      "repository": "https://github.com/unaltuzun/exponential-time-hypothesis-verify",
+      "revision": "a775e22cf311787b940577bb5378b4ce7b70b58c",
+      "license": "MIT",
+      "entry": "scripts/mechanism_test.py",
+      "role": "exact rational interpolation and separated Taylor oracle",
+      "state": "pinned; qualification pending",
+      "source_revision": "7ef5c0cc5ca4b0e072b7a050fca09ab24bc6fa3a"
+    },
+    {
+      "id": "notethsimplified",
+      "repository": "https://github.com/suquark/NotETHSimplified",
+      "revision": "659736e8fed22e7232e9c8bec2f6b7f8eedfa2b8",
+      "role": "candidate alternative fixed-epsilon constructions; not uniform exact counting",
+      "state": "source review only"
+    },
+    {
+      "id": "complexitylib",
+      "reference": "https://www.cslib.io/complexitylib/abstracts/subexponential-sat.pdf",
+      "reported_revision_prefix": "6a5fb39b1da3",
+      "role": "candidate native counting endpoint and normalization bridge",
+      "state": "full source revision and compatibility not yet qualified"
+    },
+    {
+      "id": "hatami",
+      "reference": "https://www.cs.mcgill.ca/~hatami/expositions/ETH.pdf",
+      "role": "candidate sparse permanent backend",
+      "state": "not implemented"
+    }
+  ]
+}

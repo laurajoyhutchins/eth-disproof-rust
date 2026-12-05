@@ -1103,14 +1103,12 @@ theorem pairedCoefficientRows_incidence {r Q n d : ℕ} (q : LeafProgram.Factor.
   dsimp only
   apply PerturbationAssembly.nativeStored_fixed_rows
   · intro i
-    have hi : i.val < n := by
-      have h := i.isLt
-      rw [pairedCoefficientRows_length] at h
-      exact h
-    simpa [pairedCoefficientRows, PerturbationAssembly.fixedSourceRow] using
-      coefficientRowRun_polynomial q.p q.ps q.packing n f j i.val
+    simp only [Fin.getElem_fin, pairedCoefficientRows, List.getElem_ofFn,
+      PerturbationAssembly.fixedSourceRow, Fin.val_cast]
+    exact coefficientRowRun_polynomial q.p q.ps q.packing n f j i.val
   · intro i
-    simp [pairedCoefficientRows]
+    simp only [Fin.getElem_fin, pairedCoefficientRows, List.getElem_ofFn]
+    congr 1
 
 #print axioms coefficientRowRun_polynomial
 #print axioms pairedCoefficientRows_incidence

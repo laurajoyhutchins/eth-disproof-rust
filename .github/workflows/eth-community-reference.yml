@@ -1,0 +1,33 @@
+name: Community ETH reference qualification
+on:
+  pull_request:
+    paths:
+      - 'eth/reference/**'
+      - '.github/workflows/eth-community-reference.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: eth-community-reference-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  numerical-oracles:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare isolated numerical dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/eth-reference-venv"
+          "$RUNNER_TEMP/eth-reference-venv/bin/python" -m pip install --only-binary=:all: numpy==2.4.2 scipy==1.15.3
+      - name: Qualify pinned numerical references
+        run: |
+          "$RUNNER_TEMP/eth-reference-venv/bin/python" eth/reference/qualify_community.py --work "$RUNNER_TEMP/eth-reference-sources" --receipt "$RUNNER_TEMP/eth-reference-receipt.json"
+          cat "$RUNNER_TEMP/eth-reference-receipt.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eth-reference-qualification
+          path: ${{ runner.temp }}/eth-reference-receipt.json
+          if-no-files-found: error

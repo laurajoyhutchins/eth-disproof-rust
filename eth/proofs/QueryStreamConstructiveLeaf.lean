@@ -723,31 +723,75 @@ theorem packedSourceRun_correct {r Q d D : ℕ} (p : SourceBank.Parameters r Q d
     (P : PackingData (Fin D) (UniversalType r Q 1)) (row col : ℕ) :
     (mapCode p.ops.decode (packedSourceRun p P row col)).denote =
       LayoutSourceRowsProgram.totalPackedSource p P row col := by
-  unfold packedSourceRun LayoutSourceRowsProgram.totalPackedSource
-  split_ifs with hr hc
-  · rw [← LayoutProgram.packedValue_eq]
-    simpa only [SqrtLog.RingProgram.modelRing_program] using
-      (LayoutProgram.packedCode_decode p.ops P (localSourceRun p) p.rows
-        (localSourceRun_correct p) ⟨row, hr⟩ ⟨col, hc⟩)
-  · simp [LayoutSourceRowsProgram.packedSourceValue, hc, mapCode,
-      SubexpFactorCode.PolynomialCode.denote, p.ops.zero_correct,
-      ← SqrtLog.RingProgram.modelRing_program p.t p.ht p.hd p.model p.modulus p.cache]
-  · simp [mapCode, SubexpFactorCode.PolynomialCode.denote, p.ops.zero_correct,
-      ← SqrtLog.RingProgram.modelRing_program p.t p.ht p.hd p.model p.modulus p.cache]
+  by_cases hr : row < D
+  · by_cases hc : col < D
+    · simp only [packedSourceRun, LayoutSourceRowsProgram.totalPackedSource,
+        LayoutSourceRowsProgram.packedSourceValue, dif_pos hr, dif_pos hc]
+      rw [LayoutProgram.packedValue_eq]
+      exact LayoutProgram.packedCode_decode p.ops P (localSourceRun p) p.rows
+        (localSourceRun_correct p) ⟨row, hr⟩ ⟨col, hc⟩
+    · simp only [packedSourceRun, LayoutSourceRowsProgram.totalPackedSource,
+        LayoutSourceRowsProgram.packedSourceValue, dif_pos hr, dif_neg hc]
+      change Polynomial.C (p.ops.decode p.ops.zeroRun.1) = 0
+      rw [p.ops.zero_correct, Polynomial.C_0]
+  · simp only [packedSourceRun, LayoutSourceRowsProgram.totalPackedSource, dif_neg hr]
+    change Polynomial.C (p.ops.decode p.ops.zeroRun.1) = 0
+    rw [p.ops.zero_correct, Polynomial.C_0]
 
-/-- Original incidence lookup and original owner-fiber enumeration. Compile
-    one polynomial at a time, with no complete packed matrix materialized. -/
+/-- The original finite source-row code uses the incidence lookup and the
+    original owner-fiber enumeration. -/
+def sourceRowCodeRun {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) :=
+  let ops := SqrtLog.RingProgram.modelProgram p.t p.model p.modulus p.cache
+  if (literal, ambient + factor) ∈ ps then
+    sumCode ops.zeroRun.1
+      ((LayoutOwnerFiberProgram.fiberIndices owner 0 ps).map
+        (packedSourceRun p P (ps.idxOf (literal, ambient + factor))))
+  else .constant ops.zeroRun.1
+
+/-- Decode the finite sum of packed source entries in its original order. -/
+private theorem packedSourceSum_correct {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (row : ℕ) (ids : List ℕ) :
+    (mapCode p.ops.decode
+      (sumCode p.ops.zeroRun.1 (ids.map (packedSourceRun p P row)))).denote =
+      (ids.map (LayoutSourceRowsProgram.totalPackedSource p P row)).sum := by
+  induction ids with
+  | nil =>
+    simp [sumCode, mapCode, SubexpRowInterpolation.PolynomialCode.denote,
+      p.ops.zero_correct]
+  | cons i ids ih =>
+    simp only [List.map_cons, sumCode, List.foldr_cons, mapCode,
+      SubexpRowInterpolation.PolynomialCode.denote, List.sum_cons]
+    rw [packedSourceRun_correct]
+    exact congrArg (fun x => LayoutSourceRowsProgram.totalPackedSource p P row i + x) ih
+
+/-- The constructed expression denotes the exact upstream sourceRowFamily. -/
+theorem sourceRowCodeRun_correct {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) :
+    (mapCode p.ops.decode (sourceRowCodeRun p ps P ambient factor literal owner)).denote =
+      LayoutSourceRowsProgram.sourceRowFamily ps ambient factor literal
+        (LayoutSourceRowsProgram.totalPackedSource p P) owner := by
+  by_cases h : (literal, ambient + factor) ∈ ps
+  · simp only [sourceRowCodeRun, LayoutSourceRowsProgram.sourceRowFamily,
+      if_pos h, LayoutSourceRowsProgram.ownerSum]
+    exact packedSourceSum_correct p ps P (ps.idxOf (literal, ambient + factor))
+      (LayoutOwnerFiberProgram.fiberIndices owner 0 ps)
+  · simp only [sourceRowCodeRun, LayoutSourceRowsProgram.sourceRowFamily, if_neg h]
+    change Polynomial.C (p.ops.decode p.ops.zeroRun.1) = 0
+    rw [p.ops.zero_correct, Polynomial.C_0]
+
+/-- Compile one source row at a time, with no complete packed matrix
+    materialized; read exactly the degree-bounded coefficient range. -/
 def coefficientRowRun {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
     (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
     (ambient factor literal owner : ℕ) :
     List (DensePolynomialProgram.Coeff (baseWidth 3 p.t) d) :=
   let ops := SqrtLog.RingProgram.modelProgram p.t p.model p.modulus p.cache
-  let code := if (literal, ambient + factor) ∈ ps then
-    sumCode ops.zeroRun.1
-      ((LayoutOwnerFiberProgram.fiberIndices owner 0 ps).map
-        (packedSourceRun p P (ps.idxOf (literal, ambient + factor))))
-    else .constant ops.zeroRun.1
-  let coefficients := (compileCodeProgram ops code).1
+  let coefficients :=
+    (compileCodeProgram ops (sourceRowCodeRun p ps P ambient factor literal owner)).1
   List.ofFn (fun i : Fin (p.R+1) => (readProgram ops.zeroRun.1 coefficients i.val).1)
 
 /-- The emitted dense row is always of the original fixed width. -/
@@ -756,6 +800,33 @@ theorem coefficientRowRun_length {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
     (ambient factor literal owner : ℕ) :
     (coefficientRowRun p ps P ambient factor literal owner).length = p.R+1 := by
   simp [coefficientRowRun]
+
+/-- Every retained coefficient equals the corresponding coefficient of the
+    upstream polynomial, with no assumption about the supplied row values. -/
+theorem coefficientRowRun_correct {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) (i : Fin (p.R+1)) :
+    p.ops.decode ((coefficientRowRun p ps P ambient factor literal owner)[i.val]'(
+      by rw [coefficientRowRun_length]; exact i.isLt)) =
+      (LayoutSourceRowsProgram.sourceRowFamily ps ambient factor literal
+        (LayoutSourceRowsProgram.totalPackedSource p P) owner).coeff i.val := by
+  let code := sourceRowCodeRun p ps P ambient factor literal owner
+  simp only [coefficientRowRun, List.getElem_ofFn]
+  change p.ops.decode
+      (readProgram p.ops.zeroRun.1 (compileCodeProgram p.ops.program code).1 i.val).1 = _
+  rw [readProgram_coeff p.ops _ p.ops.zero_correct, compileCodeProgram_denote,
+    sourceRowCodeRun_correct]
+
+/-- No coefficients are lost outside the fixed width: the upstream source
+    family has degree at most R. -/
+theorem sourceRowFamily_degree_bound {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) :
+    (LayoutSourceRowsProgram.sourceRowFamily ps ambient factor literal
+      (LayoutSourceRowsProgram.totalPackedSource p P) owner).natDegree ≤ p.R :=
+  LayoutSourceRowsProgram.sourceRowFamily_degree ps ambient factor literal
+    (LayoutSourceRowsProgram.totalPackedSource p P) owner p.R
+    (LayoutSourceRowsProgram.totalPackedSource_degree p P)
 
 /-- The complete coordinate family is directly consumable by lowIncidenceRun.
     The fixed-width witness is checked by the length theorem, not chosen. -/
@@ -770,6 +841,9 @@ def pairedCoefficientRows {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
 #print axioms localSourceRun_correct
 #print axioms packedSourceRun_correct
 #print axioms coefficientRowRun_length
+#print axioms sourceRowCodeRun_correct
+#print axioms coefficientRowRun_correct
+#print axioms sourceRowFamily_degree_bound
 
 end SourceRows
 

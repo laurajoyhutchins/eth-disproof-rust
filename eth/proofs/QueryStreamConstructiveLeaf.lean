@@ -9,6 +9,7 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorEvaluationSpace
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramFactorSpec
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.PerturbationAssemblySourceStored
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorTableDenotation
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorAssignmentCorrect
 
 /-!
 # Constructive coded arithmetic for the QueryStream leaf
@@ -1218,5 +1219,128 @@ theorem sourceIncidenceRun_raw {r Q n d : ℕ} (q : Factor.Spec r Q n d)
 #print axioms sourceIncidenceRun_raw
 
 end SpecializedSourceCorrespondence
+
+
+section SelectedSourceCorrespondence
+
+open SqrtLog SqrtLog.LeafProgram HashCircuitProgram HashCircuitProgram.Native
+open MomentsProgram TruncatedRingProgram
+
+/-- A canonical identity dictionary is produced by the original ring unit. -/
+theorem sourceOne_raw {r Q n d : ℕ} (q : Factor.Spec r Q n d) :
+    rawDenote (n := n) q.p.ops.decode
+      (highIncidenceRun q.u q.J q.p.ops.oneRun.1) =
+      Squarefree.canonical q.u q.J 1 := by
+  unfold highIncidenceRun
+  rw [FactorTableDenotation.rawDenote_constant, q.p.ops.one_correct,
+    Squarefree.Sparse.atom_origin_one]
+
+/-- The selected factor is the original hash, marked-clause or neutral
+    factor, not merely a well-formed truncated dictionary. -/
+theorem sourceFactorRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H : Finset (Fin n)) (x : Fin n → Bool) (s : Fin 768 → List Bool)
+    (mask : List Bool)
+    (hmask : ∀ v : Fin n, (s 702).getD v.val false = decide (v ∈ H))
+    (hhigh : ∀ v : Fin n, (s 703).getD v.val false = x v)
+    (hbits : ∀ v : Fin n, (s 145).getD v.val false = x v)
+    (f : ℕ) :
+    rawValue q.u q.J q.p.ops.decode
+      (factorRun (sourceContextRun q) q.minus
+        (highIncidenceRun q.u q.J q.p.ops.oneRun.1)
+        (sourceIncidenceRun q H (Squarefree.decodeMask n mask) x f)
+        (sourceFactorKind q f)) =
+      QueryEvaluation.specializeDense q.u q.J
+        (fun v => decide (v ∈ Squarefree.decodeMask n mask)) (q.value s f) := by
+  let one := highIncidenceRun (n := n) q.u q.J q.p.ops.oneRun.1
+  let inc := sourceIncidenceRun q H (Squarefree.decodeMask n mask) x f
+  have hg : TruncatedRingProgram.Good ∅ q.u q.J one := highIncidenceRun_good _ _ _
+  have hng : NativeSemantics.Good ∅ q.u q.J one := ⟨hg.valid, hg.nodup⟩
+  have ho : NativeSemantics.rawDenote q.p.ops.decode one =
+      Squarefree.canonical q.u q.J 1 := sourceOne_raw q
+  have hov : rawValue q.u q.J q.p.ops.decode one = 1 :=
+    rawValue_constant_one _ _ _ _ q.p.ops.one_correct
+  have hi : ∀ v, TruncatedRingProgram.Good ∅ q.u q.J (inc v) :=
+    sourceIncidenceRun_good q H (Squarefree.decodeMask n mask) x f
+  have hj (v : Fin n) : rawDenote q.p.ops.decode (inc v) =
+      FactorTableDenotation.specializedJet q.u q.J mask
+        (Factor.factorJet q.p q.ps q.packing n f v.val q.theta s) :=
+    sourceIncidenceRun_raw q H x f v s mask (hmask v) (hhigh v) hbits
+  have hmul (a : FactorRaw 3 q.p.t n d) :
+      rawValue q.u q.J q.p.ops.decode
+        (Product.run 3 q.p.t q.ctx.modulus q.ctx.cache q.ctx.table q.u q.J one a []) =
+        rawValue q.u q.J q.p.ops.decode a := by
+    have he := TruncatedRingProgram.product_dense 3 q.p.t q.ctx.modulus q.ctx.cache
+      (LiftRing.of (q.p.model.F q.p.t)) (RingBasis.basis (q.p.model.F q.p.t))
+      q.ctx.table (Factor.Semantics.context_table_correct q.p q.u q.J q.width q.widthLength)
+      q.u q.J one a
+    change rawValue q.u q.J q.p.ops.decode
+      (Product.run 3 q.p.t q.ctx.modulus q.ctx.cache q.ctx.table q.u q.J one a []) =
+      rawValue q.u q.J q.p.ops.decode one * rawValue q.u q.J q.p.ops.decode a at he
+    rw [he, hov, one_mul]
+  rw [sourceContextRun_eq]
+  by_cases hf : f < q.rows.length
+  · have he := FactorAssignmentCallback.hash_step_value (q := q) (one := one)
+      (seed := one) (f := f) s mask inc hng hng ho hi hj hf
+    rw [hmul, hov, one_mul] at he
+    simpa only [sourceFactorKind, dif_pos hf, factorRun] using he
+  · by_cases hm : q.marked && decide (f = q.rows.length) = true
+    · have hmark := Bool.and_eq_true.mp hm
+      have he := FactorAssignmentCallback.marked_step_value (q := q) (one := one)
+        (seed := one) (f := f) s mask inc hng hng ho hi hj hmark.1
+        (of_decide_eq_true hmark.2)
+      rw [hmul, hov, one_mul] at he
+      simpa only [sourceFactorKind, dif_neg hf, if_pos hm, factorRun] using he
+    · simp only [sourceFactorKind, dif_neg hf, if_neg hm, factorRun,
+        Factor.Spec.value, map_one]
+      exact hov
+
+/-- Complete selected-factor product correspondence, conditional only on
+    matching assignment and mask words, not on supplied numerical values. -/
+theorem sourceProductRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H : Finset (Fin n)) (x : Fin n → Bool) (s : Fin 768 → List Bool)
+    (mask : List Bool)
+    (hmask : ∀ v : Fin n, (s 702).getD v.val false = decide (v ∈ H))
+    (hhigh : ∀ v : Fin n, (s 703).getD v.val false = x v)
+    (hbits : ∀ v : Fin n, (s 145).getD v.val false = x v)
+    (ids : List ℕ) :
+    rawValue q.u q.J q.p.ops.decode
+      (sourceProductRun q H (Squarefree.decodeMask n mask) x ids) =
+      QueryEvaluation.specializeDense q.u q.J
+        (fun v => decide (v ∈ Squarefree.decodeMask n mask))
+        (Squarefree.canonical q.u q.J ((ids.map (q.value s)).prod)) := by
+  let one := highIncidenceRun (n := n) q.u q.J q.p.ops.oneRun.1
+  have hone : rawValue q.u q.J q.p.ops.decode one = 1 :=
+    rawValue_constant_one _ _ _ _ q.p.ops.one_correct
+  have hp := factorProductRun_correct (sourceContextRun q)
+    (LiftRing.of (q.p.model.F q.p.t)) (RingBasis.basis (q.p.model.F q.p.t))
+    (show ∀ i j, RingBasis.basis (q.p.model.F q.p.t) i *
+        RingBasis.basis (q.p.model.F q.p.t) j =
+      ∑ k, (LiftRing.of (q.p.model.F q.p.t))
+        (wordValue 3 q.p.t ((sourceContextRun q).table i j k)) *
+        RingBasis.basis (q.p.model.F q.p.t) k from
+      Factor.Semantics.context_table_correct q.p q.u q.J q.width q.widthLength)
+    q.minus one (sourceIncidenceRun q H (Squarefree.decodeMask n mask) x)
+    (sourceFactorKind q) hone ids
+  change rawValue q.u q.J q.p.ops.decode
+      (sourceProductRun q H (Squarefree.decodeMask n mask) x ids) =
+    (ids.map fun id => rawValue q.u q.J q.p.ops.decode
+      (factorRun (sourceContextRun q) q.minus one
+        (sourceIncidenceRun q H (Squarefree.decodeMask n mask) x id)
+        (sourceFactorKind q id))).prod at hp
+  rw [hp]
+  simp_rw [show ∀ id, rawValue q.u q.J q.p.ops.decode
+      (factorRun (sourceContextRun q) q.minus one
+        (sourceIncidenceRun q H (Squarefree.decodeMask n mask) x id)
+        (sourceFactorKind q id)) =
+      QueryEvaluation.specializeDense q.u q.J
+        (fun v => decide (v ∈ Squarefree.decodeMask n mask)) (q.value s id) from
+    sourceFactorRun_correct q H x s mask hmask hhigh hbits]
+  exact FactorAssignmentCorrect.specialized_product (q := q) s _ ids
+
+#print axioms sourceOne_raw
+#print axioms sourceFactorRun_correct
+#print axioms sourceProductRun_correct
+
+end SelectedSourceCorrespondence
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

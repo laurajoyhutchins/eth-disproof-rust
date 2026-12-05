@@ -10,6 +10,8 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramFactorSpec
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.PerturbationAssemblySourceStored
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorTableDenotation
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorAssignmentCorrect
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryJetSemantics
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.HeadSourceLocality
 
 /-!
 # Constructive coded arithmetic for the QueryStream leaf
@@ -1343,5 +1345,40 @@ theorem sourceProductRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
 #print axioms sourceProductRun_correct
 
 end SelectedSourceCorrespondence
+
+
+section ResidualSourceCorrespondence
+
+open SqrtLog LeafProgram LeafProgram.NodeSemantics
+open MomentsProgram TruncatedRingProgram
+
+/-- Connect the actual ambient dictionary to the original free-variable
+    head product. High-coordinate source columns must vanish; the source
+    packing construction must establish this premise, not assume it at
+    the final countSAT boundary. -/
+theorem sourceProductRun_residual {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H : Finset (Fin n)) (high : H → Bool)
+    (x : Fin n → Bool) (s : Fin 768 → List Bool) (mask : List Bool)
+    (hmask : ∀ v : Fin n, (s 702).getD v.val false = decide (v ∈ H))
+    (hhigh : ∀ v : Fin n, (s 703).getD v.val false = x v)
+    (hfixed : ∀ v : H, x v.val = high v)
+    (hbits : ∀ v : Fin n, (s 145).getD v.val false = x v)
+    (hzero : ∀ id j (v : Fin n), v ∈ H →
+      PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n id j v = 0)
+    (ids : List ℕ) :
+    rawValue q.u q.J q.p.ops.decode
+      (sourceProductRun q H (Squarefree.decodeMask n mask) x ids) =
+      QueryEvaluation.specializeDense q.u q.J
+        (fun v : ResidualEmbedding.Free H => decide (v.val ∈ Squarefree.decodeMask n mask))
+        (HeadSourceLocality.sourceProduct q H high s ids) := by
+  rw [sourceProductRun_correct q H x s mask hmask hhigh hbits]
+  exact QueryJetSemantics.actualProduct_specializeDense q H high s hmask
+    (fun v => (hhigh v.val).trans (hfixed v)) hzero ids
+    (fun v => decide (v ∈ Squarefree.decodeMask n mask))
+    (fun v => decide (v.val ∈ Squarefree.decodeMask n mask)) (fun _ => rfl)
+
+#print axioms sourceProductRun_residual
+
+end ResidualSourceCorrespondence
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

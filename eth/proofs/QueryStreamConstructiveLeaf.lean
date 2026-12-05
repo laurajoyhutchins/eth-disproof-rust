@@ -12,6 +12,9 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorTableDenotation
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorAssignmentCorrect
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryJetSemantics
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.HeadSourceLocality
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryVisitorHead
+import OAI.Algorithms.SubexponentialSAT.SqrtLog.PackingIncidenceInputAddressed
+import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafStatisticsSemanticsEnumeration
 
 /-!
 # Constructive coded arithmetic for the QueryStream leaf
@@ -1380,5 +1383,82 @@ theorem sourceProductRun_residual {r Q n d : ℕ} (q : Factor.Spec r Q n d)
 #print axioms sourceProductRun_residual
 
 end ResidualSourceCorrespondence
+
+
+section HeadFiberCorrespondence
+
+open SqrtLog LeafProgram LeafProgram.NodeSemantics
+open MomentsProgram TruncatedRingProgram
+
+/-- The original addressed incidence producer excludes every high owner.
+    Owner-fiber summation therefore produces exactly zero in those columns,
+    even when the incidence list contains duplicate records. -/
+theorem addressedSource_high_zero {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H : Finset (Fin n)) (scopes : List (List ℕ)) (highMask : List Bool)
+    (hlen : highMask.length = n)
+    (hps : q.ps = PackingIncidenceInput.addressedEntries scopes n highMask)
+    (hm : ∀ v : Fin n, v ∈ H →
+      highMask.get (Fin.cast hlen.symm v) = true)
+    (id j : ℕ) (v : Fin n) (hv : v ∈ H) :
+    PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n id j v = 0 := by
+  apply LeafProgram.NodeConcrete.fixedSourceRow_zero
+  intro a ha he
+  rw [hps, PackingIncidenceInput.addressedEntries] at ha
+  obtain ⟨p, hp, hpa⟩ := List.mem_map.mp ha
+  have howner : p.1 = v.val := (congrArg Prod.fst hpa).trans he
+  have hbad := LeafStatisticsSemantics.native_no_high_owner scopes highMask
+    (Fin.cast hlen.symm v) (hm v hv) p.2
+  apply hbad
+  change (v.val, p.2) ∈ PackingIncidenceInput.Semantics.nativeEntries scopes highMask
+  rw [← howner]
+  simpa only [Prod.mk.eta] using hp
+
+/-- Identify the exact original fiber, including the correction-support
+    gate. The enumeration equivalence, source words and gate alignment
+    must be supplied by the concrete head loader; none contains a score. -/
+theorem sourceHeadRun_fiberValue {r Q n d h rows : ℕ}
+    (q : Factor.Spec r Q n d) (node : Fin Q) (H E U : Finset (Fin n))
+    (high : H → Bool) (owner : Fin q.ps.length → Fin n)
+    (head : Fin Q → Fin n → Fin r) (g : Fin r)
+    (reps : ∀ k, Moments.Head (fun v : ResidualEmbedding.Free H => head node v.val) k → Bool)
+    (A : Fin rows → Fin h → ℤ) (rep : Fin (2^h)) (support : Finset (Fin h))
+    (enumerate : Fin (2^h) ≃
+      (Moments.Head (fun v : ResidualEmbedding.Free H => head node v.val) g → Bool))
+    (assignment : Fin (2^h) → Fin n → Bool) (state : Fin (2^h) → Fin 768 → List Bool)
+    (mask : List Bool) (hU : Squarefree.decodeMask n mask = U)
+    (hgate : ∀ i, restrictedGate A rep support i = true ↔
+      HeadSourceLocality.freeLabel q.p q.ps q.packing owner head H node g (enumerate i) =
+        HeadSourceLocality.freeLabel q.p q.ps q.packing owner head H node g (reps g) ∧
+      (∀ v, v.val.val ∈ E → enumerate i v = true))
+    (hmask : ∀ i (v : Fin n), (state i 702).getD v.val false = decide (v ∈ H))
+    (hhigh : ∀ i (v : Fin n), (state i 703).getD v.val false = assignment i v)
+    (hfixed : ∀ i (v : H), assignment i v.val = high v)
+    (hbits : ∀ i (v : Fin n), (state i 145).getD v.val false = assignment i v)
+    (h145 : ∀ i, state i 145 = HeadSourceLocality.stateFor H high
+      (Moments.assemble (fun v : ResidualEmbedding.Free H => head node v.val)
+        (Function.update reps g (enumerate i))) 145)
+    (hzero : ∀ id j (v : Fin n), v ∈ H →
+      PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n id j v = 0)
+    (ids : List ℕ) :
+    rawValue q.u q.J q.p.ops.decode
+      (sourceHeadRun q H U A rep support assignment ids) =
+      QueryVisitorHead.fiberValue q q.u node H E U high owner head g reps ids := by
+  rw [sourceHeadRun_correct]
+  unfold QueryVisitorHead.fiberValue
+  apply Fintype.sum_equiv enumerate
+  intro i
+  rw [← hgate i]
+  split_ifs
+  · have hp := sourceProductRun_residual q H high (assignment i) (state i) mask
+      (hmask i) (hhigh i) (hfixed i) (hbits i) hzero ids
+    rw [hU] at hp
+    rw [hp, HeadSourceLocality.sourceProduct_assignment_word q H high
+      (state i) _ (h145 i) ids]
+  · rfl
+
+#print axioms addressedSource_high_zero
+#print axioms sourceHeadRun_fiberValue
+
+end HeadFiberCorrespondence
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

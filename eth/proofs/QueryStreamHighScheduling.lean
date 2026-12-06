@@ -11,8 +11,19 @@ open scoped BigOperators
 
 /-- The actual high tuple, with precisely the original rank order. -/
 def highRun {n : ℕ} (H : Finset (Fin n)) (r : Fin (2^H.card)) : H → Bool :=
-  SqrtLog.HighIncidenceProgram.Rank.highEquiv
-    (SqrtLog.HighIncidenceProgram.Order.highOrder H) r
+  fun v => (ExecCNFTupleEnumeration.fixedBits H.card r.val).getD
+    ((SqrtLog.HighIncidenceProgram.Order.highOrder H).symm v).val false
+
+theorem highRun_eq {n : ℕ} (H : Finset (Fin n)) (r : Fin (2^H.card)) :
+    highRun H r = SqrtLog.HighIncidenceProgram.Rank.highEquiv
+      (SqrtLog.HighIncidenceProgram.Order.highOrder H) r := by
+  funext v
+  let i := (SqrtLog.HighIncidenceProgram.Order.highOrder H).symm v
+  have h := SqrtLog.HighIncidenceProgram.Rank.assignment_fixedBits H.card r
+  have hi := congrArg (fun xs : List Bool => xs.getD i.val false) h
+  simpa [highRun, SqrtLog.HighIncidenceProgram.Rank.highEquiv,
+    SqrtLog.HighIncidenceProgram.Rank.reindex,
+    SqrtLog.HighIncidenceProgram.Rank.assignment, i] using hi.symm
 
 def rankRun {n : ℕ} (H : Finset (Fin n))
     (residual : (H → Bool) → Option ℕ) (r : ℕ) : Option ℕ :=
@@ -51,7 +62,7 @@ theorem fullRun_correct {n : ℕ} (H : Finset (Fin n))
     (2^H.card)]
   · rw [rankSum_fullCount]
   · intro r hr
-    simp only [rankRun, dif_pos hr, rankValue, highRun]
+    simp only [rankRun, dif_pos hr, rankValue, highRun_eq]
     exact h _
 
 /-- Both the marked score and the final unmarked query share this same

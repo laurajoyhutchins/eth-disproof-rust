@@ -65,12 +65,18 @@ theorem cacheWordsRun_correct (s : Native.Inputs) :
       induction n with
       | zero => rfl
       | succ n ih => simp [List.replicate_succ, BinaryArithmetic.toNat, BinaryArithmetic.bitVal, ih]
+    have hpad (w : List Bool) (n : ℕ) :
+        BinaryArithmetic.toNat (w ++ List.replicate n false) =
+          BinaryArithmetic.toNat w := by
+      induction w with
+      | nil => simpa using hzero n
+      | cons b w ih => simp only [List.cons_append,BinaryArithmetic.toNat_cons,ih]
     have he : (rows.map (BinaryArithmetic.toNat ∘
       fun w => w ++ List.replicate (s.width.length-w.length) false)) =
         rows.map BinaryArithmetic.toNat := by
       apply List.map_congr_left
       intro w _
-      simp [Function.comp_def,BinaryArithmetic.toNat_append,hzero]
+      exact hpad w _
     rw [he]
     simpa only [unary,List.length_replicate] using
       LayoutProgramScalar.cacheIter_initial_values s.height.length s.R

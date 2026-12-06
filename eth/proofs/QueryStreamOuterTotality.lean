@@ -83,11 +83,7 @@ theorem countSATWith_correct (M : ℕ) (hM : 2 ≤ M) (query : CNF (Fin n) → O
       query F = some (count F)) (F : CNF (Fin n)) :
     countSATWith M hM query h F = count F := by
   unfold countSATWith
-  generalize he : countAutoRun M query F = result
-  have hc := countAutoRun_complete M hM query h F
-  rw [he] at hc
-  subst result
-  rfl
+  exact Option.some.inj ((Option.some_get _).trans (countAutoRun_complete M hM query h F))
 
 example : terminalRun (n := 4) (fun _ => none) ∅ = some 16 := by decide
 example : terminalRun (n := 0) (fun _ => none) ∅ = some 1 := by decide

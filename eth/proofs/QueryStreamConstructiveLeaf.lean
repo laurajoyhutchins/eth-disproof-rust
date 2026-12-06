@@ -1562,4 +1562,130 @@ theorem orderedHeadGate {r Q n d : ℕ} (q : Factor.Spec r Q n d)
 
 end PhysicalHeadAlignment
 
+
+section ExecutableHeadAssembly
+
+open SqrtLog LeafProgram
+open BucketTupleProgram.Concrete
+open MomentsProgram TruncatedRingProgram
+
+/-- Read one bit in the actual selected-ID order. Absent IDs return false;
+    the correspondence theorem below uses only IDs present in the head. -/
+def orderedHeadBitRun (js : List ℕ) (rank : Fin (2^js.length)) (v : ℕ) : Bool :=
+  if h : js.idxOf v < js.length then
+    AttainedSignatures.assignmentEquiv js.length rank ⟨js.idxOf v, h⟩
+  else false
+
+theorem orderedHeadBitRun_correct {n r : ℕ} (H : Finset (Fin n))
+    (head : ResidualEmbedding.Free H → Fin r) (g : Fin r)
+    (js : List ℕ) (hb : ∀ v ∈ js, v < n) (hn : js.Nodup)
+    (hs : ∀ v : Fin n, v.val ∈ js ↔ ∃ hv : v ∉ H, head ⟨v, hv⟩ = g)
+    (rank : Fin (2^js.length)) (v : Moments.Head head g) :
+    orderedHeadBitRun js rank v.val.val.val =
+      orderedHeadEnumeration H head g js hb hn hs rank v := by
+  let order := freeOrder H head g js hb hn hs
+  let j := order.symm v
+  have hj : order j = v := Equiv.apply_symm_apply order v
+  have hc : (order j).val.val = idOrder js hb j := freeOrderFun_val H head g js hb hs j
+  have hv : js.get j = v.val.val.val := by
+    rw [hj] at hc
+    exact (congrArg Fin.val hc).symm
+  have hi : js.idxOf v.val.val.val = j.val := by
+    rw [← hv]
+    simpa only [List.get_eq_getElem] using hn.idxOf_getElem j.val j.isLt
+  have hb' : js.idxOf v.val.val.val < js.length := hi ▸ j.isLt
+  unfold orderedHeadBitRun
+  rw [dif_pos hb']
+  change AttainedSignatures.assignmentEquiv js.length rank _ =
+    AttainedSignatures.assignmentEquiv js.length rank j
+  exact congrArg (AttainedSignatures.assignmentEquiv js.length rank) (Fin.ext hi)
+
+/-- Assemble all physical head ranks, with the fixed high assignment.
+    No proof-side inverse equivalence or choice is executed. -/
+def orderedAmbientRun {n r : ℕ} (H : Finset (Fin n)) (high : H → Bool)
+    (head : Fin n → Fin r) (js : Fin r → List ℕ)
+    (rank : (g : Fin r) → Fin (2^(js g).length)) (v : Fin n) : Bool :=
+  if hv : v ∈ H then high ⟨v,hv⟩
+  else orderedHeadBitRun (js (head v)) (rank (head v)) v.val
+
+theorem orderedAmbientRun_correct {n r : ℕ} (H : Finset (Fin n)) (high : H → Bool)
+    (head : Fin n → Fin r) (js : Fin r → List ℕ)
+    (hb : ∀ g v, v ∈ js g → v < n) (hn : ∀ g, (js g).Nodup)
+    (hs : ∀ g (v : Fin n), v.val ∈ js g ↔ ∃ _ : v ∉ H, head v = g)
+    (rank : (g : Fin r) → Fin (2^(js g).length)) :
+    orderedAmbientRun H high head js rank =
+      HighIncidence.glue H high
+        (Moments.assemble (fun v : ResidualEmbedding.Free H => head v.val)
+          (fun g => orderedHeadEnumeration H _ g (js g) (hb g) (hn g) (hs g) (rank g))) := by
+  funext v
+  by_cases hv : v ∈ H
+  · simp [orderedAmbientRun, HighIncidence.glue, hv]
+  · simp only [orderedAmbientRun, HighIncidence.glue, dif_neg hv, Moments.assemble]
+    exact orderedHeadBitRun_correct H _ (head v) (js (head v))
+      (hb (head v)) (hn (head v)) (hs (head v)) (rank (head v)) ⟨⟨v,hv⟩,rfl⟩
+
+/-- The three relevant source words are built from the same assignment.
+    This is not a simulation of every physical stack. -/
+def assignmentStateRun {n : ℕ} (H : Finset (Fin n)) (x : Fin n → Bool) :
+    Fin 768 → List Bool :=
+  fun i => if i = 702 then List.ofFn (fun v : Fin n => decide (v ∈ H))
+    else if i = 145 ∨ i = 703 then List.ofFn x else []
+
+theorem assignmentStateRun_mask {n : ℕ} (H : Finset (Fin n))
+    (x : Fin n → Bool) (v : Fin n) :
+    (assignmentStateRun H x 702).getD v.val false = decide (v ∈ H) := by
+  simp [assignmentStateRun, List.getD_eq_getElem?_getD, v.isLt]
+
+theorem assignmentStateRun_high {n : ℕ} (H : Finset (Fin n))
+    (x : Fin n → Bool) (v : Fin n) :
+    (assignmentStateRun H x 703).getD v.val false = x v := by
+  simp [assignmentStateRun, List.getD_eq_getElem?_getD, v.isLt]
+
+theorem assignmentStateRun_bits {n : ℕ} (H : Finset (Fin n))
+    (x : Fin n → Bool) (v : Fin n) :
+    (assignmentStateRun H x 145).getD v.val false = x v := by
+  simp [assignmentStateRun, List.getD_eq_getElem?_getD, v.isLt]
+
+theorem assignmentStateRun_word {n : ℕ} (H : Finset (Fin n))
+    (high : H → Bool) (x : ResidualEmbedding.Free H → Bool) :
+    assignmentStateRun H (HighIncidence.glue H high x) 145 =
+      HeadSourceLocality.stateFor H high x 145 := by
+  simp [assignmentStateRun, HeadSourceLocality.stateFor]
+
+/-- A complete candidate assignment changes only the current head rank;
+    the other heads retain their emitted representatives. -/
+def orderedCandidateRun {n r : ℕ} (H : Finset (Fin n)) (high : H → Bool)
+    (head : Fin n → Fin r) (js : Fin r → List ℕ)
+    (rep : (g : Fin r) → Fin (2^(js g).length))
+    (g : Fin r) (rank : Fin (2^(js g).length)) : Fin n → Bool :=
+  orderedAmbientRun H high head js (Function.update rep g rank)
+
+theorem orderedCandidateRun_correct {n r : ℕ} (H : Finset (Fin n)) (high : H → Bool)
+    (head : Fin n → Fin r) (js : Fin r → List ℕ)
+    (hb : ∀ g v, v ∈ js g → v < n) (hn : ∀ g, (js g).Nodup)
+    (hs : ∀ g (v : Fin n), v.val ∈ js g ↔ ∃ _ : v ∉ H, head v = g)
+    (rep : (g : Fin r) → Fin (2^(js g).length)) (g : Fin r)
+    (rank : Fin (2^(js g).length)) :
+    orderedCandidateRun H high head js rep g rank =
+      HighIncidence.glue H high
+        (Moments.assemble (fun v : ResidualEmbedding.Free H => head v.val)
+          (Function.update
+            (fun k => orderedHeadEnumeration H _ k (js k) (hb k) (hn k) (hs k) (rep k))
+            g (orderedHeadEnumeration H _ g (js g) (hb g) (hn g) (hs g) rank))) := by
+  unfold orderedCandidateRun
+  rw [orderedAmbientRun_correct H high head js hb hn hs]
+  congr 2
+  funext k
+  by_cases hk : k = g
+  · subst k
+    simp
+  · simp [Function.update_of_ne hk]
+
+#print axioms orderedHeadBitRun_correct
+#print axioms orderedAmbientRun_correct
+#print axioms assignmentStateRun_word
+#print axioms orderedCandidateRun_correct
+
+end ExecutableHeadAssembly
+
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

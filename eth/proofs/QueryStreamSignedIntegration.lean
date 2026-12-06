@@ -14,7 +14,8 @@ open SignatureTupleSource SignatureTupleDFS SignatureTupleTraversal
 open QueryStreamConstructivePairs QueryStreamConstructiveSignatures
 open QueryStreamConstructiveLeaf
 
-set_option maxHeartbeats 2000000
+-- Proof elaboration only; this is not a runtime fuel parameter.
+set_option maxHeartbeats 12000000
 
 /-- Lift the already qualified physical ring operations to the entire Taylor
     array, so one pair traversal computes all coefficients together. -/

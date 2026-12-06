@@ -1688,4 +1688,113 @@ theorem orderedCandidateRun_correct {n r : ℕ} (H : Finset (Fin n)) (high : H �
 
 end ExecutableHeadAssembly
 
+
+section IntegratedHeadLeaf
+
+open SqrtLog LayoutProgram LeafProgram
+open MomentsProgram TruncatedRingProgram
+
+/-- Evaluate a head from its physical rank tuple and selected-coordinate
+    lists, rather than an externally supplied assignment callback. -/
+def orderedHeadRun {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H E U : Finset (Fin n)) (high : H → Bool) (head : Fin n → Fin r)
+    (js : Fin r → List ℕ) (hb : ∀ g v, v ∈ js g → v < n)
+    (A : (g : Fin r) → Fin q.ps.length → Fin (js g).length → ℤ)
+    (rep : (g : Fin r) → Fin (2^(js g).length))
+    (g : Fin r) (ids : List ℕ) :=
+  sourceHeadRun q H U (A g) (rep g) (orderedSupport (js g) (hb g) E)
+    (orderedCandidateRun H high head js rep g) ids
+
+/-- All assignment-state and support alignment hypotheses of the original
+    fiber theorem are discharged by the executable ordered reconstruction. -/
+theorem orderedHeadRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (node : Fin Q) (H E U : Finset (Fin n)) (high : H → Bool)
+    (owner : Fin q.ps.length → Fin n) (head : Fin Q → Fin n → Fin r)
+    (js : Fin r → List ℕ) (hb : ∀ g v, v ∈ js g → v < n)
+    (hn : ∀ g, (js g).Nodup)
+    (hs : ∀ g (v : Fin n), v.val ∈ js g ↔ ∃ _ : v ∉ H, head node v = g)
+    (A : (g : Fin r) → Fin q.ps.length → Fin (js g).length → ℤ)
+    (hA : ∀ g j i, A g j i = LayoutProducedMatrix.literalNat q.packing owner
+      q.p.aWord.length q.p.R node j.val ((js g).get i))
+    (rep : (g : Fin r) → Fin (2^(js g).length))
+    (g : Fin r) (ids : List ℕ)
+    (hzero : ∀ id j (v : Fin n), v ∈ H →
+      PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n id j v = 0) :
+    rawValue q.u q.J q.p.ops.decode
+      (orderedHeadRun q H E U high (head node) js hb A rep g ids) =
+      QueryVisitorHead.fiberValue q q.u node H E U high owner head g
+        (fun k => orderedHeadEnumeration H _ k (js k) (hb k) (hn k) (hs k) (rep k))
+        ids := by
+  let enum := fun k => orderedHeadEnumeration H
+    (fun v : ResidualEmbedding.Free H => head node v.val) k
+    (js k) (hb k) (hn k) (hs k)
+  let x := orderedCandidateRun H high (head node) js rep g
+  unfold orderedHeadRun
+  apply sourceHeadRun_fiberValue q node H E U high owner head g
+    (fun k => enum k (rep k)) (A g) (rep g) (orderedSupport (js g) (hb g) E)
+    (enum g) x (fun i => assignmentStateRun H (x i)) (Squarefree.encodeMask U)
+  · exact Squarefree.decodeMask_encodeMask U
+  · intro i
+    exact orderedHeadGate q H E node head owner g (js g) (hb g) (hn g)
+      (hs g) (A g) (hA g) (rep g) i
+  · intro i v
+    exact assignmentStateRun_mask H (x i) v
+  · intro i v
+    exact assignmentStateRun_high H (x i) v
+  · intro i v
+    change orderedCandidateRun H high (head node) js rep g i v.val = high v
+    simp [orderedCandidateRun, orderedAmbientRun, v.property]
+  · intro i v
+    exact assignmentStateRun_bits H (x i) v
+  · intro i
+    change assignmentStateRun H (orderedCandidateRun H high (head node) js rep g i) 145 = _
+    rw [orderedCandidateRun_correct H high (head node) js hb hn hs]
+    exact assignmentStateRun_word H high _
+  · exact hzero
+
+/-- Numerical emitted leaf: compute every head, multiply the normalized
+    dictionaries, and only then perform the original marker readout. -/
+def orderedLeafRun {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H E U : Finset (Fin n)) (high : H → Bool) (head : Fin n → Fin r)
+    (js : Fin r → List ℕ) (hb : ∀ g v, v ∈ js g → v < n)
+    (A : (g : Fin r) → Fin q.ps.length → Fin (js g).length → ℤ)
+    (rep : (g : Fin r) → Fin (2^(js g).length)) (ids : Fin r → List ℕ) :=
+  dictionaryLeafRun (t := q.u) (J := q.J)
+    (SqrtLog.RingProgram.modelProgram q.p.t q.p.model q.p.modulus q.p.cache)
+    (fun g => orderedHeadRun q H E U high head js hb A rep g (ids g))
+
+theorem orderedLeafRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (node : Fin Q) (H E U : Finset (Fin n)) (high : H → Bool)
+    (owner : Fin q.ps.length → Fin n) (head : Fin Q → Fin n → Fin r)
+    (js : Fin r → List ℕ) (hb : ∀ g v, v ∈ js g → v < n)
+    (hn : ∀ g, (js g).Nodup)
+    (hs : ∀ g (v : Fin n), v.val ∈ js g ↔ ∃ _ : v ∉ H, head node v = g)
+    (A : (g : Fin r) → Fin q.ps.length → Fin (js g).length → ℤ)
+    (hA : ∀ g j i, A g j i = LayoutProducedMatrix.literalNat q.packing owner
+      q.p.aWord.length q.p.R node j.val ((js g).get i))
+    (rep : (g : Fin r) → Fin (2^(js g).length)) (ids : Fin r → List ℕ)
+    (hzero : ∀ id j (v : Fin n), v ∈ H →
+      PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n id j v = 0) :
+    decodeArray q.p.ops.decode
+      (orderedLeafRun q H E U high (head node) js hb A rep ids).1 =
+      Dense.readout (∏ g : Fin r,
+        QueryVisitorHead.fiberValue q q.u node H E U high owner head g
+          (fun k => orderedHeadEnumeration H _ k (js k) (hb k) (hn k) (hs k) (rep k))
+          (ids g)) := by
+  unfold orderedLeafRun
+  rw [dictionaryLeafRun_correct q.p.ops _
+    (fun g => (sourceHeadRun_good q H U (A g) (rep g)
+      (orderedSupport (js g) (hb g) E)
+      (orderedCandidateRun H high (head node) js rep g) (ids g)).nodup)]
+  congr 1
+  apply Finset.prod_congr rfl
+  intro g _
+  exact orderedHeadRun_correct q node H E U high owner head js hb hn hs A hA rep g
+    (ids g) hzero
+
+#print axioms orderedHeadRun_correct
+#print axioms orderedLeafRun_correct
+
+end IntegratedHeadLeaf
+
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

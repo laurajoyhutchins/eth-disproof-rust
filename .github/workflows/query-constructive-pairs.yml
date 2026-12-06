@@ -6,7 +6,6 @@ on:
       - 'eth/proofs/QueryStreamConstructivePairs.lean'
       - 'eth/proofs/QueryStreamConstructiveSignatures.lean'
       - 'eth/proofs/QueryStreamConstructiveLeaf.lean'
-      - 'eth/scripts/build_query_dependencies.sh'
       - 'instrumentation/lean-env/lean-toolchain'
       - 'instrumentation/lean-env/lakefile.lean'
       - 'instrumentation/lean-env/lake-manifest.json'

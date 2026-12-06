@@ -310,6 +310,7 @@ theorem codeSum_ofFn_decode {k : ℕ} (zero : C) (add : C → C → C)
     (ha : ∀ a b, decode (add a b) = decode a + decode b) (f : Fin k → C) :
     decode (codeSum zero add (List.ofFn f)) = ∑ i, decode (f i) := by
   rw [codeSum_decode zero add decode hz ha, List.map_ofFn, List.sum_ofFn]
+  rfl
 
 /-- Numerical first-occurrence DFS over code words. No semantic ring
     decoder or precomputed tuple family is used by the implementation.
@@ -355,7 +356,11 @@ theorem codedSubtree_decode (key : (d : ℕ) → Fin (N d) → κ d) (levels : �
     apply Finset.sum_congr rfl
     intro i _
     split_ifs with hrep
-    · exact ih (depth+1) (by omega) (Fin.snoc ancestors ⟨i,hrep⟩)
+    · change decode (codedSubtree key levels zero add leaf remaining (depth+1)
+        (by omega) (Fin.snoc ancestors ⟨i,hrep⟩)) =
+        subtreeTotal key levels (callbackWeight key levels (fun a => decode (leaf a)))
+          remaining (depth+1) (by omega) (Fin.snoc ancestors ⟨i,hrep⟩)
+      exact ih (depth+1) (by omega) (Fin.snoc ancestors ⟨i,hrep⟩)
     · exact hz
 
 def codedTupleRun (key : (d : ℕ) → Fin (N d) → κ d) (levels : ℕ)

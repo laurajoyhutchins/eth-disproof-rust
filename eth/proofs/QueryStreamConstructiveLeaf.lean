@@ -13,6 +13,7 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorAssignmentCorrect
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryJetSemantics
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.HeadSourceLocality
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryVisitorHead
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.SignatureKeySource
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.PackingIncidenceInputAddressed
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafStatisticsSemanticsEnumeration
 
@@ -1465,5 +1466,96 @@ theorem sourceHeadRun_fiberValue {r Q n d h rows : ℕ}
 #print axioms sourceHeadRun_fiberValue
 
 end HeadFiberCorrespondence
+
+
+section PhysicalHeadAlignment
+
+open SqrtLog LayoutProgram LeafProgram
+open BucketTupleProgram.Concrete
+
+/-- The support gate reads the same selected physical coordinates as
+    the original head loader. This retains their actual order. -/
+def orderedSupport {n : ℕ} (js : List ℕ) (hb : ∀ v ∈ js, v < n)
+    (E : Finset (Fin n)) : Finset (Fin js.length) :=
+  Finset.univ.filter fun i => (⟨js.get i, hb _ (List.get_mem js i)⟩ : Fin n) ∈ E
+
+/-- The typed equivalence is proof-side only; the executable scan uses
+    the original finite rank and selected physical ID list. -/
+noncomputable def orderedHeadEnumeration {n r : ℕ} (H : Finset (Fin n))
+    (head : ResidualEmbedding.Free H → Fin r) (g : Fin r)
+    (js : List ℕ) (hb : ∀ v ∈ js, v < n) (hn : js.Nodup)
+    (hs : ∀ v : Fin n, v.val ∈ js ↔ ∃ hv : v ∉ H, head ⟨v, hv⟩ = g) :
+    Fin (2^js.length) ≃ (Moments.Head head g → Bool) :=
+  (AttainedSignatures.assignmentEquiv js.length).trans
+    (freeAssignmentEquiv H head g js hb hn hs).symm
+
+/-- Both support acceptance and full integer signature equality are the
+    original source-head gate. The matrix premise identifies the actual
+    unshifted physical rows; no numerical leaf value is supplied. -/
+theorem orderedHeadGate {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H E : Finset (Fin n)) (node : Fin Q) (head : Fin Q → Fin n → Fin r)
+    (owner : Fin q.ps.length → Fin n) (g : Fin r)
+    (js : List ℕ) (hb : ∀ v ∈ js, v < n) (hn : js.Nodup)
+    (hs : ∀ v : Fin n, v.val ∈ js ↔ ∃ _ : v ∉ H, head node v = g)
+    (A : Fin q.ps.length → Fin js.length → ℤ)
+    (hA : ∀ j i, A j i = LayoutProducedMatrix.literalNat q.packing owner
+      q.p.aWord.length q.p.R node j.val (js.get i))
+    (rep i : Fin (2^js.length)) :
+    let enum := orderedHeadEnumeration H
+      (fun v : ResidualEmbedding.Free H => head node v.val) g js hb hn hs
+    restrictedGate A rep (orderedSupport js hb E) i = true ↔
+      HeadSourceLocality.freeLabel q.p q.ps q.packing owner head H node g (enum i) =
+        HeadSourceLocality.freeLabel q.p q.ps q.packing owner head H node g (enum rep) ∧
+      (∀ v, v.val.val ∈ E → enum i v = true) := by
+  let h := fun v : ResidualEmbedding.Free H => head node v.val
+  let e := freeAssignmentEquiv H h g js hb hn hs
+  let order := freeOrder H h g js hb hn hs
+  let enum := orderedHeadEnumeration H h g js hb hn hs
+  change restrictedGate A rep (orderedSupport js hb E) i = true ↔ _
+  have henum (k : Fin (2^js.length)) :
+      e (enum k) = AttainedSignatures.assignmentEquiv js.length k := by
+    exact Equiv.apply_symm_apply e _
+  have hkey (k : Fin (2^js.length)) :
+      AttainedSignatures.integerKey A k =
+        HeadSourceLocality.freeLabel q.p q.ps q.packing owner head H node g (enum k) := by
+    have he := SignatureKeySource.ordered_signature q.p q.ps q.packing owner head H
+      node g js hb hn hs (enum k)
+    change LayoutSignatureBound.boolSignature _
+      (e (enum k)) = _ at he
+    rw [henum] at he
+    unfold AttainedSignatures.integerKey
+    have hm : A = fun j i => LayoutProducedMatrix.literalNat q.packing owner
+        q.p.aWord.length q.p.R node j.val (js.get i) := by
+      funext j i
+      exact hA j i
+    rw [hm]
+    exact he
+  have hbit (j : Fin js.length) :
+      AttainedSignatures.assignmentEquiv js.length i j = enum i (order j) :=
+    (congrFun (henum i) j).symm
+  have hcoord (j : Fin js.length) :
+      (order j).val.val = (⟨js.get j, hb _ (List.get_mem js j)⟩ : Fin n) := by
+    exact freeOrderFun_val H h g js hb hs j
+  have hsupport (j : Fin js.length) :
+      j ∈ orderedSupport js hb E ↔ (order j).val.val ∈ E := by
+    simp only [orderedSupport, Finset.mem_filter, Finset.mem_univ, true_and, hcoord]
+  rw [restrictedGate_true, hkey, hkey]
+  apply and_congr_right
+  intro _
+  constructor
+  · intro ha v hv
+    let j := order.symm v
+    have hj : order j = v := Equiv.apply_symm_apply order v
+    have hm : j ∈ orderedSupport js hb E := (hsupport j).mpr (by rw [hj]; exact hv)
+    have hb' := ha j hm
+    rw [hbit, hj] at hb'
+    exact hb'
+  · intro ha j hj
+    rw [hbit]
+    exact ha (order j) ((hsupport j).mp hj)
+
+#print axioms orderedHeadGate
+
+end PhysicalHeadAlignment
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

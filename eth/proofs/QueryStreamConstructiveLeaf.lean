@@ -9,6 +9,14 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorEvaluationSpace
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramFactorSpec
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.PerturbationAssemblySourceStored
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorTableDenotation
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorAssignmentCorrect
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryJetSemantics
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.HeadSourceLocality
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryVisitorHead
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.SignatureKeySource
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.SignatureTupleRun
+import OAI.Algorithms.SubexponentialSAT.SqrtLog.PackingIncidenceInputAddressed
+import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafStatisticsSemanticsEnumeration
 
 /-!
 # Constructive coded arithmetic for the QueryStream leaf
@@ -1224,5 +1232,649 @@ theorem sourceIncidenceRun_raw {r Q n d : ℕ} (q : Factor.Spec r Q n d)
 #print axioms sourceIncidenceRun_raw
 
 end SpecializedSourceCorrespondence
+
+
+section SelectedSourceCorrespondence
+
+open SqrtLog SqrtLog.LeafProgram HashCircuitProgram HashCircuitProgram.Native
+open MomentsProgram TruncatedRingProgram
+
+/-- A canonical identity dictionary is produced by the original ring unit. -/
+theorem sourceOne_raw {r Q n d : ℕ} (q : Factor.Spec r Q n d) :
+    rawDenote (n := n) q.p.ops.decode
+      (highIncidenceRun q.u q.J q.p.ops.oneRun.1) =
+      Squarefree.canonical q.u q.J 1 := by
+  unfold highIncidenceRun
+  rw [FactorTableDenotation.rawDenote_constant, q.p.ops.one_correct,
+    Squarefree.Sparse.atom_origin_one]
+
+/-- The selected factor is the original hash, marked-clause or neutral
+    factor, not merely a well-formed truncated dictionary. -/
+theorem sourceFactorRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H : Finset (Fin n)) (x : Fin n → Bool) (s : Fin 768 → List Bool)
+    (mask : List Bool)
+    (hmask : ∀ v : Fin n, (s 702).getD v.val false = decide (v ∈ H))
+    (hhigh : ∀ v : Fin n, (s 703).getD v.val false = x v)
+    (hbits : ∀ v : Fin n, (s 145).getD v.val false = x v)
+    (f : ℕ) :
+    rawValue q.u q.J q.p.ops.decode
+      (factorRun (sourceContextRun q) q.minus
+        (highIncidenceRun q.u q.J q.p.ops.oneRun.1)
+        (sourceIncidenceRun q H (Squarefree.decodeMask n mask) x f)
+        (sourceFactorKind q f)) =
+      QueryEvaluation.specializeDense q.u q.J
+        (fun v => decide (v ∈ Squarefree.decodeMask n mask)) (q.value s f) := by
+  let one := highIncidenceRun (n := n) q.u q.J q.p.ops.oneRun.1
+  let inc := sourceIncidenceRun q H (Squarefree.decodeMask n mask) x f
+  have hg : TruncatedRingProgram.Good ∅ q.u q.J one := highIncidenceRun_good _ _ _
+  have hng : NativeSemantics.Good ∅ q.u q.J one := ⟨hg.valid, hg.nodup⟩
+  have ho : NativeSemantics.rawDenote q.p.ops.decode one =
+      Squarefree.canonical q.u q.J 1 := sourceOne_raw q
+  have hov : rawValue q.u q.J q.p.ops.decode one = 1 :=
+    rawValue_constant_one _ _ _ _ q.p.ops.one_correct
+  have hi : ∀ v, TruncatedRingProgram.Good ∅ q.u q.J (inc v) :=
+    sourceIncidenceRun_good q H (Squarefree.decodeMask n mask) x f
+  have hj (v : Fin n) : rawDenote q.p.ops.decode (inc v) =
+      FactorTableDenotation.specializedJet q.u q.J mask
+        (Factor.factorJet q.p q.ps q.packing n f v.val q.theta s) :=
+    sourceIncidenceRun_raw q H x f v s mask (hmask v) (hhigh v) hbits
+  have hmul (a : FactorRaw 3 q.p.t n d) :
+      rawValue q.u q.J q.p.ops.decode
+        (Product.run 3 q.p.t q.ctx.modulus q.ctx.cache q.ctx.table q.u q.J one a []) =
+        rawValue q.u q.J q.p.ops.decode a := by
+    have he := TruncatedRingProgram.product_dense 3 q.p.t q.ctx.modulus q.ctx.cache
+      (LiftRing.of (q.p.model.F q.p.t)) (RingBasis.basis (q.p.model.F q.p.t))
+      q.ctx.table (Factor.Semantics.context_table_correct q.p q.u q.J q.width q.widthLength)
+      q.u q.J one a
+    change rawValue q.u q.J q.p.ops.decode
+      (Product.run 3 q.p.t q.ctx.modulus q.ctx.cache q.ctx.table q.u q.J one a []) =
+      rawValue q.u q.J q.p.ops.decode one * rawValue q.u q.J q.p.ops.decode a at he
+    rw [he, hov, one_mul]
+  rw [sourceContextRun_eq]
+  by_cases hf : f < q.rows.length
+  · have he := FactorAssignmentCallback.hash_step_value (q := q) (one := one)
+      (seed := one) (f := f) s mask inc hng hng ho hi hj hf
+    dsimp only at he
+    rw [hmul, hov, one_mul] at he
+    simpa only [sourceFactorKind, dif_pos hf, factorRun] using he
+  · by_cases hm : (q.marked && decide (f = q.rows.length)) = true
+    · have hmark : q.marked = true ∧ f = q.rows.length := by
+        simpa using hm
+      have he := FactorAssignmentCallback.marked_step_value (q := q) (one := one)
+        (seed := one) (f := f) s mask inc hng hng ho hi hj hmark.1 hmark.2
+      dsimp only at he
+      rw [hmul, hov, one_mul] at he
+      simpa only [sourceFactorKind, dif_neg hf, if_pos hm, factorRun] using he
+    · simp only [sourceFactorKind, dif_neg hf, if_neg hm, factorRun,
+        Factor.Spec.value, map_one]
+      exact hov
+
+/-- Complete selected-factor product correspondence, conditional only on
+    matching assignment and mask words, not on supplied numerical values. -/
+theorem sourceProductRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H : Finset (Fin n)) (x : Fin n → Bool) (s : Fin 768 → List Bool)
+    (mask : List Bool)
+    (hmask : ∀ v : Fin n, (s 702).getD v.val false = decide (v ∈ H))
+    (hhigh : ∀ v : Fin n, (s 703).getD v.val false = x v)
+    (hbits : ∀ v : Fin n, (s 145).getD v.val false = x v)
+    (ids : List ℕ) :
+    rawValue q.u q.J q.p.ops.decode
+      (sourceProductRun q H (Squarefree.decodeMask n mask) x ids) =
+      QueryEvaluation.specializeDense q.u q.J
+        (fun v => decide (v ∈ Squarefree.decodeMask n mask))
+        (Squarefree.canonical q.u q.J ((ids.map (q.value s)).prod)) := by
+  let one := highIncidenceRun (n := n) q.u q.J q.p.ops.oneRun.1
+  have hone : rawValue q.u q.J q.p.ops.decode one = 1 :=
+    rawValue_constant_one _ _ _ _ q.p.ops.one_correct
+  have hp := factorProductRun_correct (sourceContextRun q)
+    (LiftRing.of (q.p.model.F q.p.t)) (RingBasis.basis (q.p.model.F q.p.t))
+    (show ∀ i j, RingBasis.basis (q.p.model.F q.p.t) i *
+        RingBasis.basis (q.p.model.F q.p.t) j =
+      ∑ k, (LiftRing.of (q.p.model.F q.p.t))
+        (wordValue 3 q.p.t ((sourceContextRun q).table i j k)) *
+        RingBasis.basis (q.p.model.F q.p.t) k from
+      Factor.Semantics.context_table_correct q.p q.u q.J q.width q.widthLength)
+    q.minus one (sourceIncidenceRun q H (Squarefree.decodeMask n mask) x)
+    (sourceFactorKind q) hone ids
+  change rawValue q.u q.J q.p.ops.decode
+      (sourceProductRun q H (Squarefree.decodeMask n mask) x ids) =
+    (ids.map fun id => rawValue q.u q.J q.p.ops.decode
+      (factorRun (sourceContextRun q) q.minus one
+        (sourceIncidenceRun q H (Squarefree.decodeMask n mask) x id)
+        (sourceFactorKind q id))).prod at hp
+  rw [hp]
+  simp_rw [show ∀ id, rawValue q.u q.J q.p.ops.decode
+      (factorRun (sourceContextRun q) q.minus one
+        (sourceIncidenceRun q H (Squarefree.decodeMask n mask) x id)
+        (sourceFactorKind q id)) =
+      QueryEvaluation.specializeDense q.u q.J
+        (fun v => decide (v ∈ Squarefree.decodeMask n mask)) (q.value s id) from
+    sourceFactorRun_correct q H x s mask hmask hhigh hbits]
+  exact FactorAssignmentCorrect.specialized_product (q := q) s _ ids
+
+#print axioms sourceOne_raw
+#print axioms sourceFactorRun_correct
+#print axioms sourceProductRun_correct
+
+end SelectedSourceCorrespondence
+
+
+section ResidualSourceCorrespondence
+
+open SqrtLog LeafProgram LeafProgram.NodeSemantics
+open MomentsProgram TruncatedRingProgram
+
+/-- Connect the actual ambient dictionary to the original free-variable
+    head product. High-coordinate source columns must vanish; the source
+    packing construction must establish this premise, not assume it at
+    the final countSAT boundary. -/
+theorem sourceProductRun_residual {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H : Finset (Fin n)) (high : H → Bool)
+    (x : Fin n → Bool) (s : Fin 768 → List Bool) (mask : List Bool)
+    (hmask : ∀ v : Fin n, (s 702).getD v.val false = decide (v ∈ H))
+    (hhigh : ∀ v : Fin n, (s 703).getD v.val false = x v)
+    (hfixed : ∀ v : H, x v.val = high v)
+    (hbits : ∀ v : Fin n, (s 145).getD v.val false = x v)
+    (hzero : ∀ id j (v : Fin n), v ∈ H →
+      PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n id j v = 0)
+    (ids : List ℕ) :
+    rawValue q.u q.J q.p.ops.decode
+      (sourceProductRun q H (Squarefree.decodeMask n mask) x ids) =
+      QueryEvaluation.specializeDense q.u q.J
+        (fun v : ResidualEmbedding.Free H => decide (v.val ∈ Squarefree.decodeMask n mask))
+        (HeadSourceLocality.sourceProduct q H high s ids) := by
+  rw [sourceProductRun_correct q H x s mask hmask hhigh hbits]
+  exact QueryJetSemantics.actualProduct_specializeDense q H high s hmask
+    (fun v => (hhigh v.val).trans (hfixed v)) hzero ids
+    (fun v => decide (v ∈ Squarefree.decodeMask n mask))
+    (fun v => decide (v.val ∈ Squarefree.decodeMask n mask)) (fun _ => rfl)
+
+#print axioms sourceProductRun_residual
+
+end ResidualSourceCorrespondence
+
+
+section HeadFiberCorrespondence
+
+open SqrtLog LeafProgram LeafProgram.NodeSemantics
+open MomentsProgram TruncatedRingProgram
+
+/-- The original addressed incidence producer excludes every high owner.
+    Owner-fiber summation therefore produces exactly zero in those columns,
+    even when the incidence list contains duplicate records. -/
+theorem addressedSource_high_zero {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H : Finset (Fin n)) (scopes : List (List ℕ)) (highMask : List Bool)
+    (hlen : highMask.length = n)
+    (hps : q.ps = PackingIncidenceInput.addressedEntries scopes n highMask)
+    (hm : ∀ v : Fin n, v ∈ H →
+      highMask.get (Fin.cast hlen.symm v) = true)
+    (id j : ℕ) (v : Fin n) (hv : v ∈ H) :
+    PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n id j v = 0 := by
+  apply LeafProgram.NodeConcrete.fixedSourceRow_zero
+  intro a ha he
+  rw [hps, PackingIncidenceInput.addressedEntries] at ha
+  obtain ⟨p, hp, hpa⟩ := List.mem_map.mp ha
+  have howner : p.1 = v.val := (congrArg Prod.fst hpa).trans he
+  have hbad := LeafStatisticsSemantics.native_no_high_owner scopes highMask
+    (Fin.cast hlen.symm v) (hm v hv) p.2
+  apply hbad
+  change (v.val, p.2) ∈ PackingIncidenceInput.Semantics.nativeEntries scopes highMask
+  rw [← howner]
+  simpa only [Prod.mk.eta] using hp
+
+/-- Identify the exact original fiber, including the correction-support
+    gate. The enumeration equivalence, source words and gate alignment
+    must be supplied by the concrete head loader; none contains a score. -/
+theorem sourceHeadRun_fiberValue {r Q n d h rows : ℕ}
+    (q : Factor.Spec r Q n d) (node : Fin Q) (H E U : Finset (Fin n))
+    (high : H → Bool) (owner : Fin q.ps.length → Fin n)
+    (head : Fin Q → Fin n → Fin r) (g : Fin r)
+    (reps : ∀ k, Moments.Head (fun v : ResidualEmbedding.Free H => head node v.val) k → Bool)
+    (A : Fin rows → Fin h → ℤ) (rep : Fin (2^h)) (support : Finset (Fin h))
+    (enumerate : Fin (2^h) ≃
+      (Moments.Head (fun v : ResidualEmbedding.Free H => head node v.val) g → Bool))
+    (assignment : Fin (2^h) → Fin n → Bool) (state : Fin (2^h) → Fin 768 → List Bool)
+    (mask : List Bool) (hU : Squarefree.decodeMask n mask = U)
+    (hgate : ∀ i, restrictedGate A rep support i = true ↔
+      HeadSourceLocality.freeLabel q.p q.ps q.packing owner head H node g (enumerate i) =
+        HeadSourceLocality.freeLabel q.p q.ps q.packing owner head H node g (reps g) ∧
+      (∀ v, v.val.val ∈ E → enumerate i v = true))
+    (hmask : ∀ i (v : Fin n), (state i 702).getD v.val false = decide (v ∈ H))
+    (hhigh : ∀ i (v : Fin n), (state i 703).getD v.val false = assignment i v)
+    (hfixed : ∀ i (v : H), assignment i v.val = high v)
+    (hbits : ∀ i (v : Fin n), (state i 145).getD v.val false = assignment i v)
+    (h145 : ∀ i, state i 145 = HeadSourceLocality.stateFor H high
+      (Moments.assemble (fun v : ResidualEmbedding.Free H => head node v.val)
+        (Function.update reps g (enumerate i))) 145)
+    (hzero : ∀ id j (v : Fin n), v ∈ H →
+      PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n id j v = 0)
+    (ids : List ℕ) :
+    rawValue q.u q.J q.p.ops.decode
+      (sourceHeadRun q H U A rep support assignment ids) =
+      QueryVisitorHead.fiberValue q q.u node H E U high owner head g reps ids := by
+  rw [sourceHeadRun_correct]
+  unfold QueryVisitorHead.fiberValue
+  apply Fintype.sum_equiv enumerate
+  intro i
+  by_cases hg : restrictedGate A rep support i = true
+  · simp only [if_pos hg, if_pos ((hgate i).mp hg)]
+    have hp := sourceProductRun_residual q H high (assignment i) (state i) mask
+      (hmask i) (hhigh i) (hfixed i) (hbits i) hzero ids
+    rw [hU] at hp
+    rw [hp, HeadSourceLocality.sourceProduct_assignment_word q H high
+      (state i) _ (h145 i) ids]
+  · have hno := fun h => hg ((hgate i).mpr h)
+    simp only [if_neg hg, if_neg hno]
+
+#print axioms addressedSource_high_zero
+#print axioms sourceHeadRun_fiberValue
+
+end HeadFiberCorrespondence
+
+
+section PhysicalHeadAlignment
+
+open SqrtLog LayoutProgram LeafProgram
+open BucketTupleProgram.Concrete
+
+/-- The support gate reads the same selected physical coordinates as
+    the original head loader. This retains their actual order. -/
+def orderedSupport {n : ℕ} (js : List ℕ) (hb : ∀ v ∈ js, v < n)
+    (E : Finset (Fin n)) : Finset (Fin js.length) :=
+  Finset.univ.filter fun i => (⟨js.get i, hb _ (List.get_mem js i)⟩ : Fin n) ∈ E
+
+/-- The typed equivalence is proof-side only; the executable scan uses
+    the original finite rank and selected physical ID list. -/
+noncomputable def orderedHeadEnumeration {n r : ℕ} (H : Finset (Fin n))
+    (head : ResidualEmbedding.Free H → Fin r) (g : Fin r)
+    (js : List ℕ) (hb : ∀ v ∈ js, v < n) (hn : js.Nodup)
+    (hs : ∀ v : Fin n, v.val ∈ js ↔ ∃ hv : v ∉ H, head ⟨v, hv⟩ = g) :
+    Fin (2^js.length) ≃ (Moments.Head head g → Bool) :=
+  (AttainedSignatures.assignmentEquiv js.length).trans
+    (freeAssignmentEquiv H head g js hb hn hs).symm
+
+/-- Both support acceptance and full integer signature equality are the
+    original source-head gate. The matrix premise identifies the actual
+    unshifted physical rows; no numerical leaf value is supplied. -/
+theorem orderedHeadGate {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H E : Finset (Fin n)) (node : Fin Q) (head : Fin Q → Fin n → Fin r)
+    (owner : Fin q.ps.length → Fin n) (g : Fin r)
+    (js : List ℕ) (hb : ∀ v ∈ js, v < n) (hn : js.Nodup)
+    (hs : ∀ v : Fin n, v.val ∈ js ↔ ∃ _ : v ∉ H, head node v = g)
+    (A : Fin q.ps.length → Fin js.length → ℤ)
+    (hA : ∀ j i, A j i = LayoutProducedMatrix.literalNat q.packing owner
+      q.p.aWord.length q.p.R node j.val (js.get i))
+    (rep i : Fin (2^js.length)) :
+    let enum := orderedHeadEnumeration H
+      (fun v : ResidualEmbedding.Free H => head node v.val) g js hb hn hs
+    restrictedGate A rep (orderedSupport js hb E) i = true ↔
+      HeadSourceLocality.freeLabel q.p q.ps q.packing owner head H node g (enum i) =
+        HeadSourceLocality.freeLabel q.p q.ps q.packing owner head H node g (enum rep) ∧
+      (∀ v, v.val.val ∈ E → enum i v = true) := by
+  let h := fun v : ResidualEmbedding.Free H => head node v.val
+  let e := freeAssignmentEquiv H h g js hb hn hs
+  let order := freeOrder H h g js hb hn hs
+  let enum := orderedHeadEnumeration H h g js hb hn hs
+  change restrictedGate A rep (orderedSupport js hb E) i = true ↔ _
+  have henum (k : Fin (2^js.length)) :
+      e (enum k) = AttainedSignatures.assignmentEquiv js.length k := by
+    change e (e.symm (AttainedSignatures.assignmentEquiv js.length k)) = _
+    exact Equiv.apply_symm_apply e _
+  have hkey (k : Fin (2^js.length)) :
+      AttainedSignatures.integerKey A k =
+        HeadSourceLocality.freeLabel q.p q.ps q.packing owner head H node g (enum k) := by
+    have he := SignatureKeySource.ordered_signature q.p q.ps q.packing owner head H
+      node g js hb hn hs (enum k)
+    change LayoutSignatureBound.boolSignature _
+      (e (enum k)) = _ at he
+    rw [henum] at he
+    unfold AttainedSignatures.integerKey
+    have hm : A = fun j i => LayoutProducedMatrix.literalNat q.packing owner
+        q.p.aWord.length q.p.R node j.val (js.get i) := by
+      funext j i
+      exact hA j i
+    rw [hm]
+    exact he
+  have hbit (j : Fin js.length) :
+      AttainedSignatures.assignmentEquiv js.length i j = enum i (order j) :=
+    (congrFun (henum i) j).symm
+  have hcoord (j : Fin js.length) :
+      (order j).val.val = (⟨js.get j, hb _ (List.get_mem js j)⟩ : Fin n) := by
+    exact freeOrderFun_val H h g js hb hs j
+  have hsupport (j : Fin js.length) :
+      j ∈ orderedSupport js hb E ↔ (order j).val.val ∈ E := by
+    simp only [orderedSupport, Finset.mem_filter, Finset.mem_univ, true_and, hcoord]
+  rw [restrictedGate_true, hkey, hkey]
+  apply and_congr_right
+  intro _
+  constructor
+  · intro ha v hv
+    let j := order.symm v
+    have hj : order j = v := Equiv.apply_symm_apply order v
+    have hm : j ∈ orderedSupport js hb E := (hsupport j).mpr (by rw [hj]; exact hv)
+    have hb' := ha j hm
+    rw [hbit, hj] at hb'
+    exact hb'
+  · intro ha j hj
+    rw [hbit]
+    exact ha (order j) ((hsupport j).mp hj)
+
+#print axioms orderedHeadGate
+
+end PhysicalHeadAlignment
+
+
+section ExecutableHeadAssembly
+
+open SqrtLog LeafProgram
+open BucketTupleProgram.Concrete
+open MomentsProgram TruncatedRingProgram
+
+/-- Read one bit in the actual selected-ID order. Absent IDs return false;
+    the correspondence theorem below uses only IDs present in the head. -/
+def orderedHeadBitRun (js : List ℕ) (rank : Fin (2^js.length)) (v : ℕ) : Bool :=
+  if h : js.idxOf v < js.length then
+    AttainedSignatures.assignmentEquiv js.length rank ⟨js.idxOf v, h⟩
+  else false
+
+theorem orderedHeadBitRun_correct {n r : ℕ} (H : Finset (Fin n))
+    (head : ResidualEmbedding.Free H → Fin r) (g : Fin r)
+    (js : List ℕ) (hb : ∀ v ∈ js, v < n) (hn : js.Nodup)
+    (hs : ∀ v : Fin n, v.val ∈ js ↔ ∃ hv : v ∉ H, head ⟨v, hv⟩ = g)
+    (rank : Fin (2^js.length)) (v : Moments.Head head g) :
+    orderedHeadBitRun js rank v.val.val.val =
+      orderedHeadEnumeration H head g js hb hn hs rank v := by
+  let order := freeOrder H head g js hb hn hs
+  let j := order.symm v
+  have hj : order j = v := Equiv.apply_symm_apply order v
+  have hc : (order j).val.val = idOrder js hb j := freeOrderFun_val H head g js hb hs j
+  have hv : js.get j = v.val.val.val := by
+    rw [hj] at hc
+    exact (congrArg Fin.val hc).symm
+  have hi : js.idxOf v.val.val.val = j.val := by
+    rw [← hv]
+    simpa only [List.get_eq_getElem] using hn.idxOf_getElem j.val j.isLt
+  have hb' : js.idxOf v.val.val.val < js.length := hi ▸ j.isLt
+  unfold orderedHeadBitRun
+  rw [dif_pos hb']
+  change AttainedSignatures.assignmentEquiv js.length rank _ =
+    AttainedSignatures.assignmentEquiv js.length rank j
+  exact congrArg (AttainedSignatures.assignmentEquiv js.length rank) (Fin.ext hi)
+
+/-- Assemble all physical head ranks, with the fixed high assignment.
+    No proof-side inverse equivalence or choice is executed. -/
+def orderedAmbientRun {n r : ℕ} (H : Finset (Fin n)) (high : H → Bool)
+    (head : Fin n → Fin r) (js : Fin r → List ℕ)
+    (rank : (g : Fin r) → Fin (2^(js g).length)) (v : Fin n) : Bool :=
+  if hv : v ∈ H then high ⟨v,hv⟩
+  else orderedHeadBitRun (js (head v)) (rank (head v)) v.val
+
+theorem orderedAmbientRun_correct {n r : ℕ} (H : Finset (Fin n)) (high : H → Bool)
+    (head : Fin n → Fin r) (js : Fin r → List ℕ)
+    (hb : ∀ g v, v ∈ js g → v < n) (hn : ∀ g, (js g).Nodup)
+    (hs : ∀ g (v : Fin n), v.val ∈ js g ↔ ∃ _ : v ∉ H, head v = g)
+    (rank : (g : Fin r) → Fin (2^(js g).length)) :
+    orderedAmbientRun H high head js rank =
+      HighIncidence.glue H high
+        (Moments.assemble (fun v : ResidualEmbedding.Free H => head v.val)
+          (fun g => orderedHeadEnumeration H _ g (js g) (hb g) (hn g) (hs g) (rank g))) := by
+  funext v
+  by_cases hv : v ∈ H
+  · simp [orderedAmbientRun, HighIncidence.glue, hv]
+  · simp only [orderedAmbientRun, HighIncidence.glue, dif_neg hv, Moments.assemble]
+    exact orderedHeadBitRun_correct H _ (head v) (js (head v))
+      (hb (head v)) (hn (head v)) (hs (head v)) (rank (head v)) ⟨⟨v,hv⟩,rfl⟩
+
+/-- The three relevant source words are built from the same assignment.
+    This is not a simulation of every physical stack. -/
+def assignmentStateRun {n : ℕ} (H : Finset (Fin n)) (x : Fin n → Bool) :
+    Fin 768 → List Bool :=
+  fun i => if i = 702 then List.ofFn (fun v : Fin n => decide (v ∈ H))
+    else if i = 145 ∨ i = 703 then List.ofFn x else []
+
+theorem assignmentStateRun_mask {n : ℕ} (H : Finset (Fin n))
+    (x : Fin n → Bool) (v : Fin n) :
+    (assignmentStateRun H x 702).getD v.val false = decide (v ∈ H) := by
+  simp [assignmentStateRun, List.getD_eq_getElem?_getD, v.isLt]
+
+theorem assignmentStateRun_high {n : ℕ} (H : Finset (Fin n))
+    (x : Fin n → Bool) (v : Fin n) :
+    (assignmentStateRun H x 703).getD v.val false = x v := by
+  simp [assignmentStateRun, List.getD_eq_getElem?_getD, v.isLt]
+
+theorem assignmentStateRun_bits {n : ℕ} (H : Finset (Fin n))
+    (x : Fin n → Bool) (v : Fin n) :
+    (assignmentStateRun H x 145).getD v.val false = x v := by
+  simp [assignmentStateRun, List.getD_eq_getElem?_getD, v.isLt]
+
+theorem assignmentStateRun_word {n : ℕ} (H : Finset (Fin n))
+    (high : H → Bool) (x : ResidualEmbedding.Free H → Bool) :
+    assignmentStateRun H (HighIncidence.glue H high x) 145 =
+      HeadSourceLocality.stateFor H high x 145 := by
+  simp [assignmentStateRun, HeadSourceLocality.stateFor]
+
+/-- A complete candidate assignment changes only the current head rank;
+    the other heads retain their emitted representatives. -/
+def orderedCandidateRun {n r : ℕ} (H : Finset (Fin n)) (high : H → Bool)
+    (head : Fin n → Fin r) (js : Fin r → List ℕ)
+    (rep : (g : Fin r) → Fin (2^(js g).length))
+    (g : Fin r) (rank : Fin (2^(js g).length)) : Fin n → Bool :=
+  orderedAmbientRun H high head js (Function.update rep g rank)
+
+theorem orderedCandidateRun_correct {n r : ℕ} (H : Finset (Fin n)) (high : H → Bool)
+    (head : Fin n → Fin r) (js : Fin r → List ℕ)
+    (hb : ∀ g v, v ∈ js g → v < n) (hn : ∀ g, (js g).Nodup)
+    (hs : ∀ g (v : Fin n), v.val ∈ js g ↔ ∃ _ : v ∉ H, head v = g)
+    (rep : (g : Fin r) → Fin (2^(js g).length)) (g : Fin r)
+    (rank : Fin (2^(js g).length)) :
+    orderedCandidateRun H high head js rep g rank =
+      HighIncidence.glue H high
+        (Moments.assemble (fun v : ResidualEmbedding.Free H => head v.val)
+          (Function.update
+            (fun k => orderedHeadEnumeration H _ k (js k) (hb k) (hn k) (hs k) (rep k))
+            g (orderedHeadEnumeration H _ g (js g) (hb g) (hn g) (hs g) rank))) := by
+  unfold orderedCandidateRun
+  rw [orderedAmbientRun_correct H high head js hb hn hs]
+  congr 2
+  funext k
+  by_cases hk : k = g
+  · subst k
+    simp
+  · simp [Function.update_of_ne hk]
+
+#print axioms orderedHeadBitRun_correct
+#print axioms orderedAmbientRun_correct
+#print axioms assignmentStateRun_word
+#print axioms orderedCandidateRun_correct
+
+end ExecutableHeadAssembly
+
+
+section IntegratedHeadLeaf
+
+open SqrtLog LayoutProgram LeafProgram
+open MomentsProgram TruncatedRingProgram
+
+/-- Evaluate a head from its physical rank tuple and selected-coordinate
+    lists, rather than an externally supplied assignment callback. -/
+def orderedHeadRun {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H E U : Finset (Fin n)) (high : H → Bool) (head : Fin n → Fin r)
+    (js : Fin r → List ℕ) (hb : ∀ g v, v ∈ js g → v < n)
+    (A : (g : Fin r) → Fin q.ps.length → Fin (js g).length → ℤ)
+    (rep : (g : Fin r) → Fin (2^(js g).length))
+    (g : Fin r) (ids : List ℕ) :=
+  sourceHeadRun q H U (A g) (rep g) (orderedSupport (js g) (hb g) E)
+    (orderedCandidateRun H high head js rep g) ids
+
+/-- All assignment-state and support alignment hypotheses of the original
+    fiber theorem are discharged by the executable ordered reconstruction. -/
+theorem orderedHeadRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (node : Fin Q) (H E U : Finset (Fin n)) (high : H → Bool)
+    (owner : Fin q.ps.length → Fin n) (head : Fin Q → Fin n → Fin r)
+    (js : Fin r → List ℕ) (hb : ∀ g v, v ∈ js g → v < n)
+    (hn : ∀ g, (js g).Nodup)
+    (hs : ∀ g (v : Fin n), v.val ∈ js g ↔ ∃ _ : v ∉ H, head node v = g)
+    (A : (g : Fin r) → Fin q.ps.length → Fin (js g).length → ℤ)
+    (hA : ∀ g j i, A g j i = LayoutProducedMatrix.literalNat q.packing owner
+      q.p.aWord.length q.p.R node j.val ((js g).get i))
+    (rep : (g : Fin r) → Fin (2^(js g).length))
+    (g : Fin r) (ids : List ℕ)
+    (hzero : ∀ id j (v : Fin n), v ∈ H →
+      PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n id j v = 0) :
+    rawValue q.u q.J q.p.ops.decode
+      (orderedHeadRun q H E U high (head node) js hb A rep g ids) =
+      QueryVisitorHead.fiberValue q q.u node H E U high owner head g
+        (fun k => orderedHeadEnumeration H _ k (js k) (hb k) (hn k) (hs k) (rep k))
+        ids := by
+  let enum := fun k => orderedHeadEnumeration H
+    (fun v : ResidualEmbedding.Free H => head node v.val) k
+    (js k) (hb k) (hn k) (hs k)
+  let x := orderedCandidateRun H high (head node) js rep g
+  unfold orderedHeadRun
+  apply sourceHeadRun_fiberValue q node H E U high owner head g
+    (fun k => enum k (rep k)) (A g) (rep g) (orderedSupport (js g) (hb g) E)
+    (enum g) x (fun i => assignmentStateRun H (x i)) (Squarefree.encodeMask U)
+  · exact Squarefree.decodeMask_encodeMask U
+  · intro i
+    exact orderedHeadGate q H E node head owner g (js g) (hb g) (hn g)
+      (hs g) (A g) (hA g) (rep g) i
+  · intro i v
+    exact assignmentStateRun_mask H (x i) v
+  · intro i v
+    exact assignmentStateRun_high H (x i) v
+  · intro i v
+    change orderedCandidateRun H high (head node) js rep g i v.val = high v
+    simp [orderedCandidateRun, orderedAmbientRun, v.property]
+  · intro i v
+    exact assignmentStateRun_bits H (x i) v
+  · intro i
+    change assignmentStateRun H (orderedCandidateRun H high (head node) js rep g i) 145 = _
+    rw [orderedCandidateRun_correct H high (head node) js hb hn hs]
+    exact assignmentStateRun_word H high _
+  · exact hzero
+
+/-- Numerical emitted leaf: compute every head, multiply the normalized
+    dictionaries, and only then perform the original marker readout. -/
+def orderedLeafRun {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H E U : Finset (Fin n)) (high : H → Bool) (head : Fin n → Fin r)
+    (js : Fin r → List ℕ) (hb : ∀ g v, v ∈ js g → v < n)
+    (A : (g : Fin r) → Fin q.ps.length → Fin (js g).length → ℤ)
+    (rep : (g : Fin r) → Fin (2^(js g).length)) (ids : Fin r → List ℕ) :=
+  dictionaryLeafRun (t := q.u) (J := q.J)
+    (SqrtLog.RingProgram.modelProgram q.p.t q.p.model q.p.modulus q.p.cache)
+    (fun g => orderedHeadRun q H E U high head js hb A rep g (ids g))
+
+theorem orderedLeafRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (node : Fin Q) (H E U : Finset (Fin n)) (high : H → Bool)
+    (owner : Fin q.ps.length → Fin n) (head : Fin Q → Fin n → Fin r)
+    (js : Fin r → List ℕ) (hb : ∀ g v, v ∈ js g → v < n)
+    (hn : ∀ g, (js g).Nodup)
+    (hs : ∀ g (v : Fin n), v.val ∈ js g ↔ ∃ _ : v ∉ H, head node v = g)
+    (A : (g : Fin r) → Fin q.ps.length → Fin (js g).length → ℤ)
+    (hA : ∀ g j i, A g j i = LayoutProducedMatrix.literalNat q.packing owner
+      q.p.aWord.length q.p.R node j.val ((js g).get i))
+    (rep : (g : Fin r) → Fin (2^(js g).length)) (ids : Fin r → List ℕ)
+    (hzero : ∀ id j (v : Fin n), v ∈ H →
+      PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n id j v = 0) :
+    decodeArray q.p.ops.decode
+      (orderedLeafRun q H E U high (head node) js hb A rep ids).1 =
+      Dense.readout (∏ g : Fin r,
+        QueryVisitorHead.fiberValue q q.u node H E U high owner head g
+          (fun k => orderedHeadEnumeration H _ k (js k) (hb k) (hn k) (hs k) (rep k))
+          (ids g)) := by
+  unfold orderedLeafRun
+  calc
+    _ = Dense.readout (∏ g : Fin r, rawValue q.u q.J q.p.ops.decode
+        (orderedHeadRun q H E U high (head node) js hb A rep g (ids g))) :=
+      dictionaryLeafRun_correct q.p.ops _
+        (fun g => (sourceHeadRun_good q H U (A g) (rep g)
+          (orderedSupport (js g) (hb g) E)
+          (orderedCandidateRun H high (head node) js rep g) (ids g)).nodup)
+    _ = _ := by
+      congr 1
+      apply Finset.prod_congr rfl
+      intro g _
+      exact orderedHeadRun_correct q node H E U high owner head js hb hn hs A hA rep g
+        (ids g) hzero
+
+#print axioms orderedHeadRun_correct
+#print axioms orderedLeafRun_correct
+
+end IntegratedHeadLeaf
+
+
+section ProducedLeaf
+
+open SqrtLog LeafProgram
+open SignatureTupleSource SignatureTupleDFS SignatureTupleTraversal
+open MomentsProgram TruncatedRingProgram
+
+/-- The numerical leaf uses the original selected columns, matrix and
+    factor IDs. It consumes ranks rather than proof-side representatives. -/
+def producedLeafRun (s : ProducedSource) {d : ℕ}
+    (q : Factor.Spec s.input.r s.input.Q s.input.n d)
+    (H E U : Finset (Fin s.input.n)) (high : H → Bool)
+    (owner : Fin q.ps.length → Fin s.input.n)
+    (head : Fin s.input.Q → Fin s.input.n → Fin s.input.r)
+    (facts : QueryVisitorHead.SourceFacts s.input q H owner s.owner head)
+    (rep : (g : Fin s.input.r) → Fin (2^s.headSize g.val)) :=
+  orderedLeafRun q H E U high (head s.input.node)
+    (fun g => LeafHeadSetupProgram.selectedHeads s.input.n s.input.rows s.input.low
+      (s.base + g.val))
+    (fun _ => HeadIdentifierProgram.chosenIds_bound _ _)
+    (fun g j i => SignatureTupleLoader.integerMatrix s.input s.owner
+      (s.base + g.val) (Fin.cast facts.dimension j) i)
+    rep (QueryVisitorHead.factorIds s.input)
+
+/-- The numerical leaf agrees with the original attained-signature emission.
+    The source certificate contains no precomputed numerical score. -/
+theorem producedLeafRun_correct (s : ProducedSource) {d : ℕ}
+    (q : Factor.Spec s.input.r s.input.Q s.input.n d)
+    (H E U : Finset (Fin s.input.n)) (high : H → Bool)
+    (owner : Fin q.ps.length → Fin s.input.n)
+    (head : Fin s.input.Q → Fin s.input.n → Fin s.input.r)
+    (facts : QueryVisitorHead.SourceFacts s.input q H owner s.owner head)
+    (hu : q.u = q.p.t)
+    (ancestors : Prefix (Representatives s.key) s.input.r) :
+    decodeArray q.p.ops.decode
+      (producedLeafRun s q H E U high owner head facts (fun g => (ancestors g).val)).1 =
+      SignatureTupleRun.emittedValue s q H E U high owner head facts ancestors := by
+  let js := fun (g : Fin s.input.r) =>
+    LeafHeadSetupProgram.selectedHeads s.input.n s.input.rows s.input.low (s.base + g.val)
+  have hb : ∀ g v, v ∈ js g → v < s.input.n :=
+    fun _ => HeadIdentifierProgram.chosenIds_bound _ _
+  have hn : ∀ g, (js g).Nodup :=
+    fun _ => HeadIdentifierProgram.chosenIds_nodup _ _
+  have hs : ∀ g (v : Fin s.input.n), v.val ∈ js g ↔
+      ∃ _ : v ∉ H, head s.input.node v = g := facts.selected
+  let A := fun (g : Fin s.input.r) (j : Fin q.ps.length) (i : Fin (js g).length) =>
+    SignatureTupleLoader.integerMatrix s.input s.owner (s.base + g.val)
+      (Fin.cast facts.dimension j) i
+  have hA : ∀ g j i, A g j i = LayoutProducedMatrix.literalNat q.packing owner
+      q.p.aWord.length q.p.R s.input.node j.val ((js g).get i) := by
+    intro g j i
+    unfold A SignatureTupleLoader.integerMatrix
+    exact (facts.literal j.val ((js g).get i)).symm
+  have he := orderedLeafRun_correct q s.input.node H E U high owner head
+    js hb hn hs A hA (fun g => (ancestors g).val)
+    (QueryVisitorHead.factorIds s.input) facts.source_zero
+  unfold producedLeafRun SignatureTupleRun.emittedValue
+  refine he.trans ?_
+  change Dense.readout (∏ g : Fin s.input.r,
+    QueryVisitorHead.fiberValue q q.u s.input.node H E U high owner head g
+      (SignatureTupleRun.emittedRepresentatives s q H owner head facts ancestors)
+      (QueryVisitorHead.factorIds s.input g)) =
+    Dense.readout (∏ g : Fin s.input.r,
+      QueryVisitorHead.fiberValue q q.p.t s.input.node H E U high owner head g
+        (SignatureTupleRun.emittedRepresentatives s q H owner head facts ancestors)
+        (QueryVisitorHead.factorIds s.input g))
+  exact congrArg (fun u => Dense.readout (∏ g : Fin s.input.r,
+    QueryVisitorHead.fiberValue q u s.input.node H E U high owner head g
+      (SignatureTupleRun.emittedRepresentatives s q H owner head facts ancestors)
+      (QueryVisitorHead.factorIds s.input g))) hu
+
+#print axioms producedLeafRun_correct
+
+end ProducedLeaf
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

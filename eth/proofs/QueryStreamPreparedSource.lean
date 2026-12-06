@@ -1,5 +1,6 @@
 import QueryStreamConstructiveRing
 import QueryStreamConstructivePacking
+import QueryStreamConstructiveLeaf
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafHeadSetupProgramNativeAddressedQuery
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramPreparedSpec
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramPreparedCacheCanonical
@@ -256,5 +257,148 @@ theorem nativeInputsRun_eq (q : LeafQueryFrontend.Query) (k : ℕ)
 #print axioms nativeInputsRun_eq
 
 end NativeGeometry
+
+
+section RuntimeBank
+
+open SubexpRepresentedRows SubexpTaylorExecution
+open QueryStreamConstructiveLeaf
+
+/-- A fully numerical bank. The mathematical quotient-ring unit is not a
+    stored field. The generation and cache certificates are erased proofs. -/
+structure RuntimeBank (s : LeafHeadSetupProgram.Native.Inputs) (t d : ℕ) where
+  ht : 0 < t
+  hd : 0 < d
+  hfield : s.Q < 3^d
+  payload : Payload t d
+  generated : payload = preparePayloadRun t d s.R ht hd
+  words : List (List Bool)
+  correct : CacheCorrect s.height (unary s.R) s.width words
+
+/-- Refuse a failed fixed-width cache check; no semantic witness is chosen. -/
+def prepareBankRun (s : LeafHeadSetupProgram.Native.Inputs) (t d : ℕ)
+    (ht : 0 < t) (hd : 0 < d) (hfield : s.Q < 3^d) :
+    Option (RuntimeBank s t d) :=
+  match checkedCacheRun s with
+  | none => none
+  | some words =>
+    some ⟨ht, hd, hfield, preparePayloadRun t d s.R ht hd, rfl, words.val, words.property⟩
+
+namespace RuntimeBank
+
+variable {s : LeafHeadSetupProgram.Native.Inputs} {t d : ℕ}
+
+def program (b : RuntimeBank s t d) :=
+  SqrtLog.RingProgram.modelProgram t b.payload.ring.model
+    b.payload.ring.modulus b.payload.ring.cache
+
+def minusOne (b : RuntimeBank s t d) :=
+  LeafProgram.Constants.constantCode d b.payload.ring.cache.minusOne b.payload.ring.cache.zero
+
+def nodeCache (b : RuntimeBank s t d) :=
+  SourceCache.native (Q := s.Q) t b.payload.ring.model
+    b.payload.ring.modulus b.payload.ring.cache b.minusOne
+
+noncomputable def ops (b : RuntimeBank s t d) :=
+  SqrtLog.RingProgram.modelRing t b.ht b.hd b.payload.ring.model
+    b.payload.ring.modulus b.payload.ring.cache
+
+theorem canonicalZero (b : RuntimeBank s t d) :
+    BinaryArithmetic.toNat b.payload.ring.cache.zero.val < 3^t := by
+  rw [b.generated]
+  exact SqrtLog.RingProgram.prepareScalarCache_zero_canonical 3 t _ b.ht
+
+theorem minusOne_correct (b : RuntimeBank s t d) :
+    b.ops.decode b.minusOne = -1 :=
+  LeafProgram.Constants.minusOne_decode _ b.ht b.hd _ _ _
+
+theorem denominator_correct (b : RuntimeBank s t d) :
+    b.ops.decode b.payload.invDenom * (2 : b.payload.ring.model.O t)^(s.R-1) = 1 := by
+  have hh : 2 * wordValue 3 t b.payload.half = 1 := by
+    rw [b.generated]
+    exact preparePayloadRun_half t d s.R b.ht b.hd
+  have he : b.payload.invDenom = LayoutDenominatorProgramQuery.value t
+      b.payload.ring.model b.payload.ring.modulus b.payload.ring.cache b.payload.half s.R := by
+    rw [b.generated]
+    rfl
+  rw [he]
+  exact LayoutDenominatorProgram.value_inverse t b.ht b.hd _ _ _ _ _ _
+    (LeafProgram.Constants.zero_decode _ b.ht b.hd _ _ _)
+    (LeafProgram.Constants.one_decode _ b.ht b.hd _ _ _)
+    (LeafProgram.Constants.minusOne_decode _ b.ht b.hd _ _ _)
+    b.payload.half hh s.R
+
+/-- Interpretation only: the original semantic parameter record is never
+    constructed by a runtime call. Its integer encoder is the same scanner
+    as the numerical bank, so all existing row proofs remain reusable. -/
+noncomputable def semantic (b : RuntimeBank s t d) : SourceBank.Parameters s.r s.Q d :=
+  bankWithIntegerRun (SourceBank.Parameters.ofInputs s b.words b.correct
+    t b.ht b.hd b.payload.ring.model b.payload.ring.modulus b.payload.ring.cache
+    b.canonicalZero b.minusOne b.payload.invDenom b.minusOne_correct
+    b.denominator_correct b.hfield)
+
+/-- Construct a source row exclusively from finite ring codes. -/
+def localRowRun (b : RuntimeBank s t d) (u y : UniversalType s.r s.Q 1) :=
+  LayoutProgram.sourceCode b.program b.nodeCache (integerRun b.program)
+    b.payload.invDenom s.height.length s.R u 0 y
+
+theorem localRowRun_eq (b : RuntimeBank s t d) (u y : UniversalType s.r s.Q 1) :
+    b.localRowRun u y = localSourceRun b.semantic u y := rfl
+
+theorem localRowRun_correct (b : RuntimeBank s t d) (u y : UniversalType s.r s.Q 1) :
+    (mapCode b.ops.decode (b.localRowRun u y)).denote = b.semantic.rows u y :=
+  localSourceRun_correct b.semantic u y
+
+/-- The existing packed-entry and owner-fiber algorithms are unchanged. -/
+def packedRowRun (b : RuntimeBank s t d) {D : ℕ}
+    (P : PackingData (Fin D) (UniversalType s.r s.Q 1)) (row col : ℕ) :=
+  if hr : row < D then
+    if hc : col < D then
+      LayoutProgram.packedCode b.program P b.localRowRun ⟨row, hr⟩ ⟨col, hc⟩
+    else .constant b.program.zeroRun.1
+  else .constant b.program.zeroRun.1
+
+theorem packedRowRun_eq (b : RuntimeBank s t d) {D : ℕ}
+    (P : PackingData (Fin D) (UniversalType s.r s.Q 1)) (row col : ℕ) :
+    b.packedRowRun P row col = packedSourceRun b.semantic P row col := rfl
+
+def rowCodeRun (b : RuntimeBank s t d)
+    (P : PackingData (Fin s.plans.length) (UniversalType s.r s.Q 1))
+    (ambient factor literal owner : ℕ) :=
+  if (literal, ambient + factor) ∈ s.plans then
+    sumCode b.program.zeroRun.1
+      ((LayoutOwnerFiberProgram.fiberIndices owner 0 s.plans).map
+        (b.packedRowRun P (s.plans.idxOf (literal, ambient + factor))))
+  else .constant b.program.zeroRun.1
+
+theorem rowCodeRun_eq (b : RuntimeBank s t d)
+    (P : PackingData (Fin s.plans.length) (UniversalType s.r s.Q 1))
+    (ambient factor literal owner : ℕ) :
+    b.rowCodeRun P ambient factor literal owner =
+      sourceRowCodeRun b.semantic s.plans P ambient factor literal owner := rfl
+
+def rowCoefficientsRun (b : RuntimeBank s t d)
+    (P : PackingData (Fin s.plans.length) (UniversalType s.r s.Q 1))
+    (ambient factor literal owner : ℕ) :=
+  let cs := (compileCodeProgram b.program (b.rowCodeRun P ambient factor literal owner)).1
+  List.ofFn fun i : Fin (s.R+1) => (readProgram b.program.zeroRun.1 cs i.val).1
+
+theorem rowCoefficientsRun_eq (b : RuntimeBank s t d)
+    (P : PackingData (Fin s.plans.length) (UniversalType s.r s.Q 1))
+    (ambient factor literal owner : ℕ) :
+    b.rowCoefficientsRun P ambient factor literal owner =
+      coefficientRowRun b.semantic s.plans P ambient factor literal owner := rfl
+
+end RuntimeBank
+
+example : integerRun intProgram (-17) = -17 := by decide
+example : integerRun intProgram 0 = 0 := by decide
+example : integerRun intProgram 19 = 19 := by decide
+
+#print axioms RuntimeBank.denominator_correct
+#print axioms RuntimeBank.localRowRun_correct
+#print axioms RuntimeBank.rowCoefficientsRun_eq
+
+end RuntimeBank
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamPreparedSource

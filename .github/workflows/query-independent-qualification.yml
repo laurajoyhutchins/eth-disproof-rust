@@ -11,6 +11,8 @@ on:
       - 'eth/proofs/QueryStreamHashIntegration.lean'
       - 'eth/proofs/QueryStreamOuterTotality.lean'
       - 'eth/proofs/QueryStreamCodeSearch.lean'
+      - 'eth/proofs/QueryStreamFiniteCursor.lean'
+      - 'eth/proofs/QueryStreamHashPreparation.lean'
       - 'eth/proofs/QueryStreamHighScheduling.lean'
   workflow_dispatch:
     inputs:

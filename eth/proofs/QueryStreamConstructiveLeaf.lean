@@ -960,4 +960,89 @@ theorem sourceProductRun_length_le {r Q n d : ℕ} (q : Factor.Spec r Q n d)
 
 end SourceProduct
 
+
+section SourceHeadLeaf
+
+open SqrtLog SqrtLog.LeafProgram MomentsProgram TruncatedRingProgram
+
+/-- One head uses the original restricted rank scan and the constructed
+    selected-factor evaluator. Assignment assembly is an explicit input. -/
+def sourceHeadRun {r Q n d h rows : ℕ} (q : Factor.Spec r Q n d)
+    (H U : Finset (Fin n)) (A : Fin rows → Fin h → ℤ)
+    (rep : Fin (2 ^ h)) (E : Finset (Fin h))
+    (assignment : Fin (2 ^ h) → Fin n → Bool) (ids : List ℕ) :
+    FactorRaw 3 q.p.t n d :=
+  restrictedHeadScan 3 q.p.t q.p.modulus q.p.cache A rep E
+    (fun i => sourceProductRun q H U (assignment i) ids)
+
+/-- No validity witness is supplied for an individual candidate dictionary. -/
+theorem sourceHeadRun_good {r Q n d h rows : ℕ} (q : Factor.Spec r Q n d)
+    (H U : Finset (Fin n)) (A : Fin rows → Fin h → ℤ)
+    (rep : Fin (2 ^ h)) (E : Finset (Fin h))
+    (assignment : Fin (2 ^ h) → Fin n → Bool) (ids : List ℕ) :
+    Good ∅ q.u q.J (sourceHeadRun q H U A rep E assignment ids) := by
+  unfold sourceHeadRun
+  apply restrictedHeadScan_good
+  intro i _ a ha
+  exact (sourceProductRun_good q H U (assignment i) ids).valid a ha
+
+/-- Exact sum of the computed candidate values, before identifying each
+    candidate with the original source polynomial semantics. -/
+theorem sourceHeadRun_correct {r Q n d h rows : ℕ} (q : Factor.Spec r Q n d)
+    (H U : Finset (Fin n)) (A : Fin rows → Fin h → ℤ)
+    (rep : Fin (2 ^ h)) (E : Finset (Fin h))
+    (assignment : Fin (2 ^ h) → Fin n → Bool) (ids : List ℕ) :
+    rawValue q.u q.J q.p.ops.decode (sourceHeadRun q H U A rep E assignment ids) =
+      ∑ i : Fin (2 ^ h), if restrictedGate A rep E i = true then
+        rawValue q.u q.J q.p.ops.decode (sourceProductRun q H U (assignment i) ids)
+        else 0 := by
+  exact restrictedHeadScan_correct 3 q.p.t q.p.modulus q.p.cache
+    (LiftRing.of (q.p.model.F q.p.t)) (RingBasis.basis (q.p.model.F q.p.t))
+    A rep E (fun i => sourceProductRun q H U (assignment i) ids)
+    (fun i _ => (sourceProductRun_good q H U (assignment i) ids).valid)
+
+/-- Heterogeneous head dimensions are retained, not padded to a common
+    assignment universe. The marker readout follows the full head product. -/
+def sourceLeafRun {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H U : Finset (Fin n)) (h rows : Fin r → ℕ)
+    (A : (g : Fin r) → Fin (rows g) → Fin (h g) → ℤ)
+    (rep : (g : Fin r) → Fin (2 ^ h g))
+    (E : (g : Fin r) → Finset (Fin (h g)))
+    (assignment : (g : Fin r) → Fin (2 ^ h g) → Fin n → Bool)
+    (ids : Fin r → List ℕ) :=
+  dictionaryLeafRun (t := q.u) (J := q.J)
+    (SqrtLog.RingProgram.modelProgram q.p.t q.p.model q.p.modulus q.p.cache)
+    (fun g => sourceHeadRun q H U (A g) (rep g) (E g) (assignment g) (ids g))
+
+/-- Composed numerical head/leaf equality. This theorem intentionally does
+    not assert correspondence of supplied coordinates with emittedRepresentatives. -/
+theorem sourceLeafRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H U : Finset (Fin n)) (h rows : Fin r → ℕ)
+    (A : (g : Fin r) → Fin (rows g) → Fin (h g) → ℤ)
+    (rep : (g : Fin r) → Fin (2 ^ h g))
+    (E : (g : Fin r) → Finset (Fin (h g)))
+    (assignment : (g : Fin r) → Fin (2 ^ h g) → Fin n → Bool)
+    (ids : Fin r → List ℕ) :
+    decodeArray q.p.ops.decode (sourceLeafRun q H U h rows A rep E assignment ids).1 =
+      Dense.readout (∏ g : Fin r, ∑ i : Fin (2 ^ h g),
+        if restrictedGate (A g) (rep g) (E g) i = true then
+          rawValue q.u q.J q.p.ops.decode (sourceProductRun q H U (assignment g i) (ids g))
+        else 0) := by
+  unfold sourceLeafRun
+  calc
+    _ = Dense.readout (∏ g : Fin r,
+        rawValue q.u q.J q.p.ops.decode
+          (sourceHeadRun q H U (A g) (rep g) (E g) (assignment g) (ids g))) :=
+      dictionaryLeafRun_correct q.p.ops _
+        (fun g => (sourceHeadRun_good q H U (A g) (rep g) (E g)
+          (assignment g) (ids g)).nodup)
+    _ = _ := by
+      simp_rw [sourceHeadRun_correct]
+
+#print axioms sourceHeadRun_good
+#print axioms sourceHeadRun_correct
+#print axioms sourceLeafRun_correct
+
+end SourceHeadLeaf
+
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

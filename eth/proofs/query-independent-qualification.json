@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "base": "aa074451ae4d03e2874c6856045f0c2ef9268b87",
+  "source_pins": {
+    "openai_math": "4eaee87548250b2682affda7d05d947c05554bae",
+    "mathlib": "d13f23b723b8a846827a245b89c10fc7d3f11612"
+  },
+  "candidates": [
+    {
+      "pr": 501,
+      "head": "31eb3abcf67be697371b61cbd3d250399bc99687",
+      "module": "QueryStreamFrontendAdmission",
+      "git_blob": "17c8732fb6decfa652cb48f98da1e7784cfe2473"
+    },
+    {
+      "pr": 502,
+      "head": "f8e7444c365110f79b11a2997d19c36b0627351b",
+      "module": "QueryStreamHashIntegration",
+      "git_blob": "d25bec99cd0d9f57adbf01d89ac07cbf309e36ec"
+    },
+    {
+      "pr": 503,
+      "head": "eff963babea57370329dbe95d1c2af0b2c514f4c",
+      "module": "QueryStreamOuterTotality",
+      "git_blob": "108595c31a33260c8b6ef32fb6d914344cf8f216"
+    },
+    {
+      "pr": 504,
+      "head": "f02050dcf42ebacbac7f11b5398886afc31669db",
+      "module": "QueryStreamCodeSearch",
+      "git_blob": "35c8a74d023ba4554fe609df6ffa4961a3fb6655"
+    },
+    {
+      "pr": 505,
+      "head": "beebdbaaa999eb8eab7a252399fb0b1388fe2ad0",
+      "module": "QueryStreamHighScheduling",
+      "git_blob": "6dbb8f2aed3d58e5001aa1e4d669a30b5c564f4c"
+    }
+  ],
+  "qualification_only": true
+}

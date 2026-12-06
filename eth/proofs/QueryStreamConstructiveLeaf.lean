@@ -1,6 +1,7 @@
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.TruncatedRingProgram
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.RingProgramModel
 import Mathlib.Algebra.BigOperators.NatAntidiagonal
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.AttainedSignatures
 
 /-!
 # Constructive coded arithmetic for the QueryStream leaf
@@ -281,5 +282,165 @@ example : List.ofFn (leafRun intProgram (t := 2) (J := 2) []).1 = [1, 0] := by d
 #print axioms leafRun_correct
 #print axioms leafRun_correct_ofFn
 #print axioms modelLeafRun_correct
+
+
+section RestrictedHead
+
+open OAI OAI.Algorithms.SubexponentialSAT.SqrtLog
+open SqrtLog.MomentsProgram TruncatedRingProgram
+
+/-- The source head cursor visits numeric ranks in increasing order.
+    The only retained numerical state here is the normalized dictionary.
+    Candidate dictionaries are constructed only on accepted ranks. -/
+def headScan (p t : ℕ) [Fact p.Prime]
+    (M : SubexpPreparedQuartic.Modulus p t) (cache : SqrtLog.RingProgram.ScalarCache p t)
+    {n d : ℕ}
+    (accept : ℕ → Bool)
+    (candidate : ℕ → List (Product.Entry n (baseWidth p t) d)) :
+    ℕ → List (Product.Entry n (baseWidth p t) d)
+  | 0 => []
+  | k + 1 =>
+    let seed := headScan p t M cache accept candidate k
+    if accept k = true then Normalize.run p t M cache (candidate k) seed else seed
+
+/-- Normalization preserves the original sparse key and uniqueness invariants
+    at every prefix, not just after the final candidate. -/
+theorem headScan_good (p t : ℕ) [Fact p.Prime]
+    (M : SubexpPreparedQuartic.Modulus p t) (cache : SqrtLog.RingProgram.ScalarCache p t)
+    {n d u J : ℕ} (accept : ℕ → Bool)
+    (candidate : ℕ → List (Product.Entry n (baseWidth p t) d))
+    (N : ℕ)
+    (hc : ∀ i < N, accept i = true →
+      ∀ x ∈ candidate i, Product.ValidKey (∅ : Finset (Fin n)) u J x.1) :
+    Good (∅ : Finset (Fin n)) u J (headScan p t M cache accept candidate N) := by
+  induction N with
+  | zero => exact Good.nil
+  | succ k ih =>
+    have hs := ih (fun i hi ha => hc i (Nat.lt_trans hi (Nat.lt_succ_self k)) ha)
+    by_cases ha : accept k = true
+    · simpa only [headScan, if_pos ha] using
+        normalize_good p t M cache (∅ : Finset (Fin n)) u J
+          (candidate k) (headScan p t M cache accept candidate k)
+          (hc k (Nat.lt_succ_self k) ha) hs
+    · simpa only [headScan, if_neg ha] using hs
+
+/-- Exact coefficient-ring meaning of the numeric restricted rescan.
+    Candidate validity is needed only for accepted candidates; duplicate
+    entries in a candidate are added by the original Normalize.run. -/
+theorem headScan_correct (p t : ℕ) [Fact p.Prime]
+    (M : SubexpPreparedQuartic.Modulus p t) (cache : SqrtLog.RingProgram.ScalarCache p t)
+    {n d u J : ℕ} [CommRing R]
+    (scalar : ZMod (p ^ t) →+* R) (basis : Fin d → R)
+    (accept : ℕ → Bool)
+    (candidate : ℕ → List (Product.Entry n (baseWidth p t) d))
+    (N : ℕ)
+    (hc : ∀ i < N, accept i = true →
+      ∀ x ∈ candidate i, Product.ValidKey (∅ : Finset (Fin n)) u J x.1) :
+    let f := SqrtLog.RingProgram.denote (SqrtLog.RingProgram.scalarRing p t M cache) scalar basis
+    rawValue u J f (headScan p t M cache accept candidate N) =
+      ∑ i ∈ Finset.range N, if accept i = true then rawValue u J f (candidate i) else 0 := by
+  dsimp only
+  induction N with
+  | zero => simp [headScan]
+  | succ k ih =>
+    have hc' : ∀ i < k, accept i = true →
+        ∀ x ∈ candidate i, Product.ValidKey (∅ : Finset (Fin n)) u J x.1 :=
+      fun i hi ha => hc i (Nat.lt_trans hi (Nat.lt_succ_self k)) ha
+    have hs := headScan_good p t M cache accept candidate k hc'
+    rw [Finset.sum_range_succ]
+    by_cases ha : accept k = true
+    · simp only [headScan, if_pos ha]
+      rw [normalize_dense p t M cache scalar basis u J (candidate k)
+        (headScan p t M cache accept candidate k) hs.nodup, ih hc']
+      exact add_comm _ _
+    · simp only [headScan, if_neg ha, add_zero]
+      exact ih hc'
+
+/-- All stored integer signature rows participate in the gate. E is the
+    restriction mask in local head coordinates, not the whole CNF assignment.
+    The numeric assignment order is the unchanged upstream equivalence. -/
+def restrictedGate {h d : ℕ} (A : Fin d → Fin h → ℤ)
+    (representative : Fin (2 ^ h)) (E : Finset (Fin h))
+    (i : Fin (2 ^ h)) : Bool :=
+  decide (AttainedSignatures.integerKey A i =
+      AttainedSignatures.integerKey A representative ∧
+    ∀ j : Fin h, j ∈ E → AttainedSignatures.assignmentEquiv h i j = true)
+
+@[simp] theorem restrictedGate_true {h d : ℕ} (A : Fin d → Fin h → ℤ)
+    (representative : Fin (2 ^ h)) (E : Finset (Fin h)) (i : Fin (2 ^ h)) :
+    restrictedGate A representative E i = true ↔
+      AttainedSignatures.integerKey A i =
+        AttainedSignatures.integerKey A representative ∧
+      ∀ j : Fin h, j ∈ E → AttainedSignatures.assignmentEquiv h i j = true := by
+  simp [restrictedGate]
+
+/-- Run the actual finite head-rank range, retaining a zero dictionary on
+    empty acceptance. The still-missing factor producer is explicit; it must
+    compute specialized source factors, not supply precomputed CNF counts. -/
+def restrictedHeadScan (p t : ℕ) [Fact p.Prime]
+    (M : SubexpPreparedQuartic.Modulus p t) (cache : SqrtLog.RingProgram.ScalarCache p t)
+    {h rows n d : ℕ} (A : Fin rows → Fin h → ℤ)
+    (representative : Fin (2 ^ h)) (E : Finset (Fin h))
+    (candidate : Fin (2 ^ h) → List (Product.Entry n (baseWidth p t) d)) :
+    List (Product.Entry n (baseWidth p t) d) :=
+  headScan p t M cache
+    (fun i => if hi : i < 2 ^ h then restrictedGate A representative E ⟨i, hi⟩ else false)
+    (fun i => if hi : i < 2 ^ h then candidate ⟨i, hi⟩ else [])
+    (2 ^ h)
+
+theorem restrictedHeadScan_good (p t : ℕ) [Fact p.Prime]
+    (M : SubexpPreparedQuartic.Modulus p t) (cache : SqrtLog.RingProgram.ScalarCache p t)
+    {h rows n d u J : ℕ} (A : Fin rows → Fin h → ℤ)
+    (representative : Fin (2 ^ h)) (E : Finset (Fin h))
+    (candidate : Fin (2 ^ h) → List (Product.Entry n (baseWidth p t) d))
+    (hc : ∀ i, restrictedGate A representative E i = true →
+      ∀ x ∈ candidate i, Product.ValidKey (∅ : Finset (Fin n)) u J x.1) :
+    Good (∅ : Finset (Fin n)) u J
+      (restrictedHeadScan p t M cache A representative E candidate) := by
+  unfold restrictedHeadScan
+  apply headScan_good
+  intro i hi ha
+  simp only [dif_pos hi] at ha ⊢
+  exact hc ⟨i, hi⟩ ha
+
+theorem restrictedHeadScan_correct (p t : ℕ) [Fact p.Prime]
+    (M : SubexpPreparedQuartic.Modulus p t) (cache : SqrtLog.RingProgram.ScalarCache p t)
+    {h rows n d u J : ℕ} [CommRing R] (scalar : ZMod (p ^ t) →+* R)
+    (basis : Fin d → R) (A : Fin rows → Fin h → ℤ)
+    (representative : Fin (2 ^ h)) (E : Finset (Fin h))
+    (candidate : Fin (2 ^ h) → List (Product.Entry n (baseWidth p t) d))
+    (hc : ∀ i, restrictedGate A representative E i = true →
+      ∀ x ∈ candidate i, Product.ValidKey (∅ : Finset (Fin n)) u J x.1) :
+    let f := SqrtLog.RingProgram.denote (SqrtLog.RingProgram.scalarRing p t M cache) scalar basis
+    rawValue u J f (restrictedHeadScan p t M cache A representative E candidate) =
+      ∑ i : Fin (2 ^ h),
+        if restrictedGate A representative E i = true then rawValue u J f (candidate i) else 0 := by
+  dsimp only
+  unfold restrictedHeadScan
+  rw [headScan_correct p t M cache scalar basis]
+  · rw [Finset.sum_range]
+    apply Finset.sum_congr rfl
+    intro i _
+    simp only [dif_pos i.isLt]
+  · intro i hi ha
+    simp only [dif_pos hi] at ha ⊢
+    exact hc ⟨i, hi⟩ ha
+
+-- A zero-row signature admits both one-bit candidates until the correction
+-- support requires that bit to be true. No SAT assignment enumeration here.
+example : restrictedGate (fun (_ : Fin 0) (_ : Fin 1) => (0 : ℤ)) 0 ∅ 0 = true := by decide
+example : restrictedGate (fun (_ : Fin 0) (_ : Fin 1) => (0 : ℤ)) 0 ∅ 1 = true := by decide
+example : restrictedGate (fun (_ : Fin 0) (_ : Fin 1) => (0 : ℤ)) 0 {0} 0 = false := by decide
+example : restrictedGate (fun (_ : Fin 0) (_ : Fin 1) => (0 : ℤ)) 0 {0} 1 = true := by decide
+-- Nonzero signature row must distinguish the two ranks.
+example : restrictedGate (fun (_ : Fin 1) (_ : Fin 1) => (1 : ℤ)) 0 ∅ 1 = false := by decide
+
+#print axioms headScan_good
+#print axioms headScan_correct
+#print axioms restrictedGate_true
+#print axioms restrictedHeadScan_good
+#print axioms restrictedHeadScan_correct
+
+end RestrictedHead
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

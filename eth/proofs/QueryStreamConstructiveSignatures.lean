@@ -287,4 +287,110 @@ example : runTotal exampleKey 2 (unitEventWeight) = 19 := by decide
 #print axioms subtreeTotal_eq_original
 #print axioms runTotal_eq_original
 
+
+section CodedTuple
+
+variable {C M : Type*} [AddCommMonoid M]
+
+/-- The encoded accumulator need not itself satisfy any ring laws.
+    Only its decoded zero and addition are required. -/
+def codeSum (zero : C) (add : C → C → C) : List C → C
+  | [] => zero
+  | c :: cs => add c (codeSum zero add cs)
+
+theorem codeSum_decode (zero : C) (add : C → C → C) (decode : C → M)
+    (hz : decode zero = 0) (ha : ∀ a b, decode (add a b) = decode a + decode b)
+    (xs : List C) : decode (codeSum zero add xs) = (xs.map decode).sum := by
+  induction xs with
+  | nil => exact hz
+  | cons c cs ih => simp only [codeSum, ha, ih, List.map_cons, List.sum_cons]
+
+theorem codeSum_ofFn_decode {k : ℕ} (zero : C) (add : C → C → C)
+    (decode : C → M) (hz : decode zero = 0)
+    (ha : ∀ a b, decode (add a b) = decode a + decode b) (f : Fin k → C) :
+    decode (codeSum zero add (List.ofFn f)) = ∑ i, decode (f i) := by
+  rw [codeSum_decode zero add decode hz ha, List.map_ofFn, List.sum_ofFn]
+  rfl
+
+/-- Numerical first-occurrence DFS over code words. No semantic ring
+    decoder or precomputed tuple family is used by the implementation.
+    This first version constructs a list of child codes per level;
+    no peak-space or streaming-resource bound is asserted. -/
+def codedSubtree (key : (d : ℕ) → Fin (N d) → κ d) (levels : ℕ)
+    (zero : C) (add : C → C → C)
+    (leaf : Prefix (Representatives key) levels → C) :
+    (remaining depth : ℕ) → depth + remaining = levels →
+      Prefix (Representatives key) depth → C := by
+  intro remaining
+  induction remaining with
+  | zero =>
+    intro depth h ancestors
+    have he : depth = levels := by omega
+    exact leaf (he ▸ ancestors)
+  | succ remaining ih =>
+    intro depth h ancestors
+    exact codeSum zero add (List.ofFn fun i : Fin (N depth) =>
+      if hrep : ∀ j : Fin (N depth), j < i → key depth j ≠ key depth i then
+        ih (depth+1) (by omega) (Fin.snoc ancestors ⟨i,hrep⟩)
+      else zero)
+
+theorem codedSubtree_decode (key : (d : ℕ) → Fin (N d) → κ d) (levels : ℕ)
+    (zero : C) (add : C → C → C) (decode : C → M)
+    (hz : decode zero = 0) (ha : ∀ a b, decode (add a b) = decode a + decode b)
+    (leaf : Prefix (Representatives key) levels → C)
+    (remaining depth : ℕ) (h : depth + remaining = levels)
+    (ancestors : Prefix (Representatives key) depth) :
+    decode (codedSubtree key levels zero add leaf remaining depth h ancestors) =
+      subtreeTotal key levels
+        (callbackWeight key levels (fun a => decode (leaf a))) remaining depth h ancestors := by
+  induction remaining generalizing depth with
+  | zero =>
+    have he : depth = levels := by omega
+    subst depth
+    rfl
+  | succ remaining ih =>
+    change decode (codeSum zero add (List.ofFn fun i : Fin (N depth) =>
+      if hr : ∀ j : Fin (N depth), j < i → key depth j ≠ key depth i then
+        codedSubtree key levels zero add leaf remaining (depth+1) (by omega)
+          (Fin.snoc ancestors ⟨i,hr⟩) else zero)) =
+      ((∑ i : Fin (N depth), callbackWeight key levels (fun a => decode (leaf a))
+        (.candidate ⟨depth, by omega⟩ ancestors i)) +
+        callbackWeight key levels (fun a => decode (leaf a))
+          (.exhausted ⟨depth, by omega⟩ ancestors)) +
+      ∑ i : Fin (N depth), if hr : ∀ j : Fin (N depth), j < i → key depth j ≠ key depth i then
+        subtreeTotal key levels (callbackWeight key levels (fun a => decode (leaf a)))
+          remaining (depth+1) (by omega) (Fin.snoc ancestors ⟨i,hr⟩)
+        else 0
+    rw [codeSum_ofFn_decode zero add decode hz ha]
+    simp only [callbackWeight, Finset.sum_const_zero, zero_add]
+    apply Finset.sum_congr rfl
+    intro i _
+    split_ifs with hr
+    · exact ih (depth+1) (by omega) (Fin.snoc ancestors ⟨i,hr⟩)
+    · exact hz
+
+def codedTupleRun (key : (d : ℕ) → Fin (N d) → κ d) (levels : ℕ)
+    (zero : C) (add : C → C → C)
+    (leaf : Prefix (Representatives key) levels → C) : C :=
+  codedSubtree key levels zero add leaf levels 0 (by omega) (fun i => Fin.elim0 i)
+
+theorem codedTupleRun_decode (key : (d : ℕ) → Fin (N d) → κ d) (levels : ℕ)
+    (zero : C) (add : C → C → C) (decode : C → M)
+    (hz : decode zero = 0) (ha : ∀ a b, decode (add a b) = decode a + decode b)
+    (leaf : Prefix (Representatives key) levels → C) :
+    decode (codedTupleRun key levels zero add leaf) =
+      ∑ ancestors : Prefix (Representatives key) levels, decode (leaf ancestors) := by
+  unfold codedTupleRun
+  exact (codedSubtree_decode key levels zero add decode hz ha leaf levels 0
+    (by omega) (fun i => Fin.elim0 i)).trans
+      (runTotal_callbackWeight key levels (fun a => decode (leaf a)))
+
+example : codedTupleRun exampleKey 0 (0 : ℕ) (· + ·) (fun _ => 3) = 3 := by decide
+example : codedTupleRun exampleKey 2 (0 : ℕ) (· + ·) (fun _ => 3) = 12 := by decide
+
+#print axioms codedSubtree_decode
+#print axioms codedTupleRun_decode
+
+end CodedTuple
+
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveSignatures

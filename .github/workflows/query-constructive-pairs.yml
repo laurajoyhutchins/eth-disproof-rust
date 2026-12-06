@@ -6,6 +6,7 @@ on:
       - 'eth/proofs/QueryStreamConstructivePairs.lean'
       - 'eth/proofs/QueryStreamConstructiveSignatures.lean'
       - 'eth/proofs/QueryStreamConstructiveLeaf.lean'
+      - 'eth/proofs/QueryStreamSignedIntegration.lean'
       - '.github/workflows/query-constructive-pairs.yml'
       - 'instrumentation/lean-env/lean-toolchain'
       - 'instrumentation/lean-env/lakefile.lean'
@@ -101,6 +102,7 @@ jobs:
           key: query-upstream-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json', 'eth/proofs/query-upstream-targets.txt') }}
           # Previously qualified pinned closure; Lake revalidates before use.
           restore-keys: |
+            query-upstream-v1-Linux-X64-ubuntu24-4eaee87548250b2682affda7d05d947c05554bae-195bf6f55cad4e56ceda9781e1d0b0a4be0a36f3a8c4acee553dac4363f17982
             query-upstream-v1-Linux-X64-ubuntu24-4eaee87548250b2682affda7d05d947c05554bae-9ddd24aa150101fd273458a8b45e0c45d4101edb86769c58dcf0d841d985dc00
 
       - name: Build pinned upstream dependency closure
@@ -131,16 +133,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if grep -nE '\b(sorry|admit)\b' eth/proofs/QueryStreamConstructivePairs.lean eth/proofs/QueryStreamConstructiveSignatures.lean eth/proofs/QueryStreamConstructiveLeaf.lean; then
+          if grep -nE '\b(sorry|admit)\b' eth/proofs/QueryStreamConstructivePairs.lean eth/proofs/QueryStreamConstructiveSignatures.lean eth/proofs/QueryStreamConstructiveLeaf.lean eth/proofs/QueryStreamSignedIntegration.lean; then
             echo 'No admitted proofs allowed' >&2
             exit 1
           fi
           start=$SECONDS
           (
             cd instrumentation/lean-env
-            lake env lean "$GITHUB_WORKSPACE/eth/proofs/QueryStreamConstructivePairs.lean"
-            lake env lean "$GITHUB_WORKSPACE/eth/proofs/QueryStreamConstructiveSignatures.lean"
-            lake env lean "$GITHUB_WORKSPACE/eth/proofs/QueryStreamConstructiveLeaf.lean"
+            export PROOF_DIR="$GITHUB_WORKSPACE/eth/proofs" PROOF_OUT="$(mktemp -d)"
+            trap 'rm -rf "$PROOF_OUT"' EXIT
+            lake env bash -euo pipefail -c '
+              export LEAN_PATH="$PROOF_OUT:$LEAN_PATH"
+              cd "$PROOF_DIR"
+              for mod in QueryStreamConstructivePairs QueryStreamConstructiveSignatures QueryStreamConstructiveLeaf; do
+                lean -o "$PROOF_OUT/$mod.olean" "$mod.lean"
+              done
+              lean QueryStreamSignedIntegration.lean
+            '
           )
           echo "QUERY_CANDIDATE_KERNEL_CHECK_SECONDS=$((SECONDS-start))" >> "$GITHUB_STEP_SUMMARY"
           echo 'QUERY_SOURCE_ORDERED_PAIR_CONTRACTION=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"

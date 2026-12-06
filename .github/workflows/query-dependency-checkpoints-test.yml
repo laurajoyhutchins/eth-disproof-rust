@@ -1,0 +1,54 @@
+name: QueryStream dependency checkpoint contract
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/query-constructive-pairs.yml'
+      - '.github/workflows/query-dependency-checkpoints-test.yml'
+      - 'eth/scripts/build_query_dependencies.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checkpoint-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check bounded stage runner with simulated Lake
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n eth/scripts/build_query_dependencies.sh
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          mkdir -p "$tmp/eth/scripts" "$tmp/eth/proofs" "$tmp/instrumentation/lean-env" "$tmp/bin"
+          cp eth/scripts/build_query_dependencies.sh "$tmp/eth/scripts/"
+          printf '%s\n' OAI.Algorithms.SubexponentialSAT.A OAI.Algorithms.SubexponentialSAT.B OAI.Algorithms.SubexponentialSAT.C > "$tmp/eth/proofs/query-upstream-targets.txt"
+          cat > "$tmp/bin/lake" <<'SH'
+          #!/bin/bash
+          printf '%s\n' "$@" > "$LAKE_ARGS"
+          exit "${LAKE_EXIT:-0}"
+          SH
+          chmod +x "$tmp/bin/lake"
+          export PATH="$tmp/bin:$PATH"
+          export LAKE_ARGS="$tmp/args"
+          export GITHUB_STEP_SUMMARY="$tmp/summary"
+          bash "$tmp/eth/scripts/build_query_dependencies.sh" 2 1
+          test "$(wc -l < "$LAKE_ARGS")" -eq 5
+          test "$(tail -1 "$LAKE_ARGS")" = OAI.Algorithms.SubexponentialSAT.B
+          bash "$tmp/eth/scripts/build_query_dependencies.sh" all 1
+          test "$(tail -1 "$LAKE_ARGS")" = OAI.Algorithms.SubexponentialSAT.C
+          rc=0
+          LAKE_EXIT=124 bash "$tmp/eth/scripts/build_query_dependencies.sh" all 1 || rc=$?
+          test "$rc" -eq 124
+          grep -q 'EXIT=124' "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' ProjectCandidate > "$tmp/eth/proofs/query-upstream-targets.txt"
+          rc=0
+          bash "$tmp/eth/scripts/build_query_dependencies.sh" all 1 || rc=$?
+          test "$rc" -eq 2
+          echo 'Checkpoint stage runner contract passed (mock Lake; not a real cache transfer).'

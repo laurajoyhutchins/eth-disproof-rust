@@ -50,6 +50,7 @@ theorem checkedQueryRun_preserves {n : ℕ} (source : ExecQuantitativeSparsify.F
     (h : checkedQueryRun source rows mark = some out) :
     out.val = queryRun source rows mark := by
   unfold checkedQueryRun at h
+  dsimp only at h
   split at h <;> try contradiction
   split at h <;> try contradiction
   split at h <;> try contradiction

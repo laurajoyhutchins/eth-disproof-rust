@@ -106,12 +106,13 @@ theorem searchRun_complete {A : Type*} {N : ℕ} (e : Fin N ≃ A)
     simpa [test, i, Nat.mod_eq_of_lt i.isLt] using ha
   obtain ⟨j,hj⟩ := firstRun_complete test N ⟨i.val,i.isLt,ht⟩
   unfold searchRun
+  dsimp only [test] at hj
   simp only [hj]
   exact ⟨_,rfl⟩
 
 structure InitialCode (m B : ℕ) where
-  shifts : SuppliedShifts m B
-  matrix : SuppliedLocal m B
+  shifts : Fin (degree m B) → Cayley.Cube (dimension m B)
+  matrix : CheckMatrix (Fin (localRows m B)) (Fin (degree m B))
   graphGood : WalshExistence.Good (gapDenom m B) shifts
   localGood : HasDistance matrix (degree m B / (100 * B * logSize m) + 1)
 

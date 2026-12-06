@@ -349,18 +349,24 @@ theorem codedSubtree_decode (key : (d : ℕ) → Fin (N d) → κ d) (levels : �
     subst depth
     rfl
   | succ remaining ih =>
-    simp only [← Nat.succ_eq_add_one]
-    dsimp [codedSubtree, subtreeTotal, Nat.recAux, callbackWeight]
+    change decode (codeSum zero add (List.ofFn fun i : Fin (N depth) =>
+      if hr : ∀ j : Fin (N depth), j < i → key depth j ≠ key depth i then
+        codedSubtree key levels zero add leaf remaining (depth+1) (by omega)
+          (Fin.snoc ancestors ⟨i,hr⟩) else zero)) =
+      ((∑ i : Fin (N depth), callbackWeight key levels (fun a => decode (leaf a))
+        (.candidate ⟨depth, by omega⟩ ancestors i)) +
+        callbackWeight key levels (fun a => decode (leaf a))
+          (.exhausted ⟨depth, by omega⟩ ancestors)) +
+      ∑ i : Fin (N depth), if hr : ∀ j : Fin (N depth), j < i → key depth j ≠ key depth i then
+        subtreeTotal key levels (callbackWeight key levels (fun a => decode (leaf a)))
+          remaining (depth+1) (by omega) (Fin.snoc ancestors ⟨i,hr⟩)
+        else 0
     rw [codeSum_ofFn_decode zero add decode hz ha]
-    simp only [Finset.sum_const_zero, zero_add]
+    simp only [callbackWeight, Finset.sum_const_zero, zero_add]
     apply Finset.sum_congr rfl
     intro i _
-    split_ifs with hrep
-    · change decode (codedSubtree key levels zero add leaf remaining (depth+1)
-        (by omega) (Fin.snoc ancestors ⟨i,hrep⟩)) =
-        subtreeTotal key levels (callbackWeight key levels (fun a => decode (leaf a)))
-          remaining (depth+1) (by omega) (Fin.snoc ancestors ⟨i,hrep⟩)
-      exact ih (depth+1) (by omega) (Fin.snoc ancestors ⟨i,hrep⟩)
+    split_ifs with hr
+    · exact ih (depth+1) (by omega) (Fin.snoc ancestors ⟨i,hr⟩)
     · exact hz
 
 def codedTupleRun (key : (d : ℕ) → Fin (N d) → κ d) (levels : ℕ)

@@ -7,12 +7,6 @@
   },
   "candidates": [
     {
-      "pr": 501,
-      "head": "0e75fad9177d7021148e51c5b468872cef9ecc6f",
-      "module": "QueryStreamFrontendAdmission",
-      "git_blob": "fb203d68ddf5bb208cec206e1d6b6d344795c8a9"
-    },
-    {
       "pr": 502,
       "head": "90804706b683798cf7d285b72e0c865e143518e8",
       "module": "QueryStreamHashIntegration",
@@ -25,17 +19,47 @@
       "git_blob": "64a58fa09a2cf5d416eefb1635180cf22259c06f"
     },
     {
-      "pr": 504,
-      "head": "ed5ace292e3ee9b25b3cc1a7b862ffb092d0e834",
-      "module": "QueryStreamCodeSearch",
-      "git_blob": "de4278808382063dd1a1f3a011ebfc31c897bf3a"
-    },
-    {
       "pr": 505,
       "head": "1c13729529e5c32c057cef00cc273fc412fd8f20",
       "module": "QueryStreamHighScheduling",
       "git_blob": "85e271aa3bd090d7ecc84348d8678b646279346d"
+    },
+    {
+      "pr": 517,
+      "head": "ef3d924430a23e8e1295e3e4569e1b82554ef59f",
+      "module": "QueryStreamFiniteCursor",
+      "git_blob": "313826084eeae27329f5b09b15ee09ae1e70e5f3"
+    },
+    {
+      "pr": 517,
+      "head": "ef3d924430a23e8e1295e3e4569e1b82554ef59f",
+      "module": "QueryStreamCodeSearch",
+      "git_blob": "4b4b5160973774fcd2105a9b960eb737196e0880"
+    },
+    {
+      "pr": 518,
+      "head": "b81ce6e28b28c9cbf4e3e9aca48bf1b67ceb92df",
+      "module": "QueryStreamFrontendAdmission",
+      "git_blob": "d8fe7b078d4907ebe555fff7003d3b4c60bfc383"
+    },
+    {
+      "pr": 519,
+      "head": "d680351d93e23a251e17062fee0f0b9d6573c225",
+      "module": "QueryStreamHashPreparation",
+      "git_blob": "2851799afa2469cbc9e5c694de96b38a9ca90ed5"
     }
   ],
-  "qualification_only": true
+  "qualification_only": true,
+  "previous_qualification": {
+    "head": "57c09f9e47a8406c154e5f13f36b34000267e16f",
+    "run": 47703104123,
+    "status": "KERNEL_CHECKED_ALL_FIVE",
+    "merged": [
+      501,
+      502,
+      503,
+      504,
+      505
+    ]
+  }
 }

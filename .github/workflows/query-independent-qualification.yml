@@ -199,10 +199,14 @@ jobs:
             if check QueryStreamConstructivePreparation; then p0=0; else p0=1; result=1; fi
             if check QueryStreamConstructiveHash; then p1=0; else p1=1; result=1; fi
             if check QueryStreamConstructiveDFS; then p2=0; else p2=1; result=1; fi
-            if [[ "$p0" == 0 ]] && check QueryStreamFrontendAdmission; then report PR_501 KERNEL_CHECKED; else report PR_501 NOT_QUALIFIED; result=1; fi
-            if [[ "$p1" == 0 ]] && check QueryStreamHashIntegration; then report PR_502 KERNEL_CHECKED; else report PR_502 NOT_QUALIFIED; result=1; fi
+            if [[ "$p0" == 0 ]] && check QueryStreamFrontendAdmission; then report PR_518 KERNEL_CHECKED; else report PR_518 NOT_QUALIFIED; result=1; fi
+            if [[ "$p1" == 0 ]] && check QueryStreamHashIntegration; then h=0; report PR_502 KERNEL_CHECKED; else h=1; report PR_502 NOT_QUALIFIED; result=1; fi
             if [[ "$p2" == 0 ]] && check QueryStreamOuterTotality; then report PR_503 KERNEL_CHECKED; else report PR_503 NOT_QUALIFIED; result=1; fi
-            if check QueryStreamCodeSearch; then report PR_504 KERNEL_CHECKED; else report PR_504 NOT_QUALIFIED; result=1; fi
+            if check QueryStreamFiniteCursor; then
+              report FINITE_CURSOR KERNEL_CHECKED
+              if check QueryStreamCodeSearch; then c=0; report PR_517 KERNEL_CHECKED; else c=1; report PR_517 NOT_QUALIFIED; result=1; fi
+            else c=1; report PR_517 NOT_QUALIFIED; result=1; fi
             if check QueryStreamHighScheduling; then report PR_505 KERNEL_CHECKED; else report PR_505 NOT_QUALIFIED; result=1; fi
+            if [[ "$c" == 0 && "$h" == 0 ]] && check QueryStreamHashPreparation; then report PR_519 KERNEL_CHECKED; else report PR_519 NOT_QUALIFIED; result=1; fi
             exit "$result"
           '

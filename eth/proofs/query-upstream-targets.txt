@@ -15,3 +15,4 @@ OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.HeadSourceLocality
 OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryVisitorHead
 OAI.Algorithms.SubexponentialSAT.SqrtLog.PackingIncidenceInputAddressed
 OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafStatisticsSemanticsEnumeration
+OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.SignatureKeySource

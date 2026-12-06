@@ -1860,8 +1860,18 @@ theorem producedLeafRun_correct (s : ProducedSource) {d : ℕ}
     (QueryVisitorHead.factorIds s.input) facts.source_zero
   unfold producedLeafRun SignatureTupleRun.emittedValue
   refine he.trans ?_
-  simp only [QueryVisitorHead.headValue, hu, SignatureTupleRun.emittedRepresentatives,
-    orderedHeadEnumeration, Equiv.trans_apply, js, ProducedSource.headSize]
+  change Dense.readout (∏ g : Fin s.input.r,
+    QueryVisitorHead.fiberValue q q.u s.input.node H E U high owner head g
+      (SignatureTupleRun.emittedRepresentatives s q H owner head facts ancestors)
+      (QueryVisitorHead.factorIds s.input g)) =
+    Dense.readout (∏ g : Fin s.input.r,
+      QueryVisitorHead.fiberValue q q.p.t s.input.node H E U high owner head g
+        (SignatureTupleRun.emittedRepresentatives s q H owner head facts ancestors)
+        (QueryVisitorHead.factorIds s.input g))
+  exact congrArg (fun u => Dense.readout (∏ g : Fin s.input.r,
+    QueryVisitorHead.fiberValue q u s.input.node H E U high owner head g
+      (SignatureTupleRun.emittedRepresentatives s q H owner head facts ancestors)
+      (QueryVisitorHead.factorIds s.input g))) hu
 
 #print axioms producedLeafRun_correct
 

@@ -17,3 +17,4 @@ OAI.Algorithms.SubexponentialSAT.SqrtLog.PackingIncidenceInputAddressed
 OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafStatisticsSemanticsEnumeration
 OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.SignatureKeySource
 OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.SignatureTupleRun
+OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryPairEvaluation

@@ -91,10 +91,11 @@ theorem localOK_iff {t D : ℕ} (Q : Fin t → Fin D → F3) (d : ℕ) :
 def searchRun {A : Type*} {N : ℕ} (e : Fin N ≃ A)
     (ok : A → Bool) (hN : 0 < N) : Option {a : A // ok a = true} :=
   let test := fun j => ok (e ⟨j % N, Nat.mod_lt _ hN⟩)
-  match h : firstRun test N with
+  match firstRun test N with
   | none => none
   | some j =>
-    some ⟨e ⟨j % N, Nat.mod_lt _ hN⟩, (firstRun_sound test N j h).2⟩
+    let a := e ⟨j % N, Nat.mod_lt _ hN⟩
+    if ha : ok a = true then some ⟨a, ha⟩ else none
 
 theorem searchRun_complete {A : Type*} {N : ℕ} (e : Fin N ≃ A)
     (ok : A → Bool) (hN : 0 < N) (h : ∃ a, ok a = true) :
@@ -105,10 +106,11 @@ theorem searchRun_complete {A : Type*} {N : ℕ} (e : Fin N ≃ A)
   have ht : test i.val = true := by
     simpa [test, i, Nat.mod_eq_of_lt i.isLt] using ha
   obtain ⟨j,hj⟩ := firstRun_complete test N ⟨i.val,i.isLt,ht⟩
-  unfold searchRun
-  dsimp only [test] at hj
-  simp only [hj]
-  exact ⟨_,rfl⟩
+  have hgood : ok (e ⟨j % N, Nat.mod_lt _ hN⟩) = true :=
+    (firstRun_sound test N j hj).2
+  refine ⟨⟨e ⟨j % N, Nat.mod_lt _ hN⟩, hgood⟩, ?_⟩
+  have hj' : firstRun (fun k => ok (e ⟨k % N, Nat.mod_lt _ hN⟩)) N = some j := hj
+  simp only [searchRun, hj', dif_pos hgood]
 
 structure InitialCode (m B : ℕ) where
   shifts : Fin (degree m B) → Cayley.Cube (dimension m B)

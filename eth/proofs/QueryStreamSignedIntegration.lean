@@ -55,9 +55,21 @@ theorem producedPairRun_correct (s : ProducedSource) {d : ℕ}
         (fun a b => (ops.addRun a b).1) ops.decode ops.zero_correct ops.add_correct _
     _ = _ := by
       unfold QueryPairEvaluation.pairValue SignatureTupleRun.tupleTotal
-      apply Finset.sum_congr rfl
-      intro ancestors _
-      exact producedLeafRun_correct s q H _ _ high owner head facts hu ancestors
+      let f : Prefix (Representatives s.key) s.input.r → Truncated (q.p.model.O q.p.t) q.J :=
+        fun ancestors => decodeArray q.p.ops.decode (producedLeafRun s q H
+          (E.image (fun i => (HighIncidenceProgram.freeOrder H i).val))
+          (U.image (fun i => (HighIncidenceProgram.freeOrder H i).val))
+          high owner head facts (fun g => (ancestors g).val)).1
+      let g : Prefix (Representatives s.key) s.input.r → Truncated (q.p.model.O q.p.t) q.J :=
+        SignatureTupleRun.emittedValue s q H
+          (E.image (fun i => (HighIncidenceProgram.freeOrder H i).val))
+          (U.image (fun i => (HighIncidenceProgram.freeOrder H i).val))
+          high owner head facts
+      have hfg : f = g := by
+        funext ancestors
+        exact producedLeafRun_correct s q H _ _ high owner head facts hu ancestors
+      change (∑ ancestors, f ancestors) = ∑ ancestors, g ancestors
+      rw [hfg]
 
 /-- All actual free-coordinate support pairs, with the original sign, share
     the same full-array accumulator. No scalar coefficient traversal is repeated. -/
@@ -102,6 +114,11 @@ theorem producedSignedRun_correct (s : ProducedSource) {d : ℕ}
         (-1)^(pair.1.card-pair.2.card) *
           QueryPairEvaluation.pairValue s q H high owner head facts pair.1 pair.2 := by
   let ops := representedTrunc q.p.ops q.J
+  let coefficient : List (Option Bool) → Fin q.J → _ := fun word =>
+    producedPairRun s q H high owner head facts
+      (QueryPairEvaluation.outer (s.input.n-H.card) word)
+      (QueryPairEvaluation.inner (s.input.n-H.card) word)
+  have hcontract := codedPairRun_correct ops (s.input.n-H.card) q.J coefficient
   unfold producedSignedRun
   calc
     _ = ∑ pair ∈ BooleanDifferences.pairFamily (s.input.n-H.card) q.J,
@@ -110,7 +127,7 @@ theorem producedSignedRun_correct (s : ProducedSource) {d : ℕ}
           decodeArray q.p.ops.decode (producedPairRun s q H high owner head facts
             (QueryPairEvaluation.outer _ (DifferencePairs.encodePair pair.1 pair.2))
             (QueryPairEvaluation.inner _ (DifferencePairs.encodePair pair.1 pair.2))) :=
-      codedPairRun_correct ops (s.input.n-H.card) q.J _
+      hcontract
     _ = _ := by
       apply Finset.sum_congr rfl
       intro pair hp

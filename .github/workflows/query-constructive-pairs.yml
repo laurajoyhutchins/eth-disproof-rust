@@ -66,12 +66,15 @@ jobs:
           fi
           (
             cd instrumentation/lean-env
-            lake -K maxJobs=2 build OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DifferencePairs OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.SignatureTupleTraversal OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.TruncatedRingProgram OAI.Algorithms.SubexponentialSAT.SqrtLog.RingProgramModel
+            lake -K maxJobs=2 build OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DifferencePairs OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.SignatureTupleTraversal OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.TruncatedRingProgram OAI.Algorithms.SubexponentialSAT.SqrtLog.RingProgramModel OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryProducerSpace OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryIncidenceSpace OAI.Algorithms.SubexponentialSAT.SqrtLog.LayoutSourceRowsProgramSourceMeaning OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorEvaluationSpace
             lake env lean "$GITHUB_WORKSPACE/eth/proofs/QueryStreamConstructivePairs.lean"
             lake env lean "$GITHUB_WORKSPACE/eth/proofs/QueryStreamConstructiveSignatures.lean"
             lake env lean "$GITHUB_WORKSPACE/eth/proofs/QueryStreamConstructiveLeaf.lean"
           )
           echo 'QUERY_SOURCE_ORDERED_PAIR_CONTRACTION=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
+          echo 'QUERY_PACKED_SOURCE_ROWS=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
+          echo 'QUERY_POLYNOMIAL_INCIDENCE=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
+          echo 'QUERY_SPECIALIZED_FACTOR_ARITHMETIC=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
           echo 'QUERY_NORMALIZED_HEAD_DICTIONARY=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
           echo 'QUERY_CODED_DENSE_LEAF_ARITHMETIC=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
           echo 'QUERY_ATTAINED_SIGNATURE_SUBTREE=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"

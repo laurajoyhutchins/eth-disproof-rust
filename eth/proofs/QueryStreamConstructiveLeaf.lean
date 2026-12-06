@@ -2,6 +2,10 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.TruncatedRingProgram
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.RingProgramModel
 import Mathlib.Algebra.BigOperators.NatAntidiagonal
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.AttainedSignatures
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryProducerSpace
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryIncidenceSpace
+import OAI.Algorithms.SubexponentialSAT.SqrtLog.LayoutSourceRowsProgramSourceMeaning
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorEvaluationSpace
 
 /-!
 # Constructive coded arithmetic for the QueryStream leaf
@@ -442,5 +446,405 @@ example : restrictedGate (fun (_ : Fin 1) (_ : Fin 1) => (1 : ℤ)) 0 ∅ 1 = fa
 #print axioms restrictedHeadScan_correct
 
 end RestrictedHead
+
+
+section SpecializedFactors
+
+open OAI OAI.Algorithms.SubexponentialSAT.SqrtLog
+open SqrtLog.LeafProgram HashCircuitProgram HashCircuitProgram.Native
+open IdempotentApplyProgram.Steps MomentsProgram TruncatedRingProgram
+
+abbrev FactorRaw (p t n d : ℕ) := List (Product.Entry n (baseWidth p t) d)
+
+/-- The source's specialization is performed before any factor multiplication.
+    Duplicate origin keys are summed, not discarded. -/
+def specializeIncidence (p t : ℕ) [Fact p.Prime]
+    (M : SubexpPreparedQuartic.Modulus p t) (cache : SqrtLog.RingProgram.ScalarCache p t)
+    {n d : ℕ} (U : Finset (Fin n)) (source : FactorRaw p t n d) :
+    FactorRaw p t n d :=
+  Normalize.run p t M cache (HeadEvaluation.specializeEntries U source) []
+
+theorem specializeIncidence_good (p t : ℕ) [Fact p.Prime]
+    (M : SubexpPreparedQuartic.Modulus p t) (cache : SqrtLog.RingProgram.ScalarCache p t)
+    {n d u J : ℕ} (U : Finset (Fin n)) (source : FactorRaw p t n d)
+    (hs : ∀ a ∈ source, Product.ValidKey Finset.univ u J a.1) :
+    TruncatedRingProgram.Good ∅ u J (specializeIncidence p t M cache U source) := by
+  exact TruncatedRingProgram.normalize_good p t M cache ∅ u J _
+    [] (QueryProducerSpace.specialized_valid U source hs) TruncatedRingProgram.Good.nil
+
+theorem specializeIncidence_correct (p t : ℕ) [Fact p.Prime]
+    (M : SubexpPreparedQuartic.Modulus p t) (cache : SqrtLog.RingProgram.ScalarCache p t)
+    {n d : ℕ} [CommRing R] (scalar : ZMod (p ^ t) →+* R) (basis : Fin d → R)
+    (u J : ℕ) (U : Finset (Fin n)) (source : FactorRaw p t n d) :
+    let f := SqrtLog.RingProgram.denote (SqrtLog.RingProgram.scalarRing p t M cache) scalar basis
+    TruncatedRingProgram.rawValue u J f (specializeIncidence p t M cache U source) =
+      Dense.ofPolynomial u J (Moments.jetEval
+        (fun v => if v ∈ U then (1 : R) else 0)
+        (by intro v; split <;> simp) (TruncatedRingProgram.rawDenote f source)) :=
+  QueryProducerSpace.normalized_specialization_dense p t M cache scalar basis u J U source
+
+/-- The source dispatch distinguishes hash indicators, the marked clause,
+    and neutral factor IDs. Expanded hash rows and idempotent digits are
+    original upstream types, not replacement Boolean truth tables. -/
+inductive FactorKind (p t n d : ℕ) where
+  | hash (ws : List (Row.WeightedClause n (baseWidth p t) d))
+      (digits : List (IdempotentApplyProgram.Triple (SqrtLog.RingProgram.ScalarCode p t)))
+  | marked (ls : List (SAT.Literal (Fin n)))
+  | neutral
+
+/-- Input incidence records are already specialized, as in the actual
+    FactorTableNative path. The original arithmetic is reused directly. -/
+def factorRun {p t n d : ℕ} [Fact p.Prime]
+    (ctx : Context p t n d)
+    (minus : SqrtLog.RingProgram.Code (Word (baseWidth p t)) d)
+    (one : FactorRaw p t n d) (incidence : Fin n → FactorRaw p t n d) :
+    FactorKind p t n d → FactorRaw p t n d
+  | .hash ws digits => Indicator.result ctx minus one incidence ws digits
+  | .marked ls => FactorServices.clauseResult ctx minus one incidence ls
+  | .neutral => one
+
+theorem factorRun_good {p t n d : ℕ} [Fact p.Prime]
+    (ctx : Context p t n d) (hu : 0 < ctx.u) (hJ : 0 < ctx.J)
+    (minus : SqrtLog.RingProgram.Code (Word (baseWidth p t)) d)
+    (one : FactorRaw p t n d) (incidence : Fin n → FactorRaw p t n d)
+    (hone : TruncatedRingProgram.Good ∅ ctx.u ctx.J one)
+    (hi : ∀ v, TruncatedRingProgram.Good ∅ ctx.u ctx.J (incidence v))
+    (kind : FactorKind p t n d) :
+    TruncatedRingProgram.Good ∅ ctx.u ctx.J (factorRun ctx minus one incidence kind) := by
+  have ho : NativeSemantics.Good ∅ ctx.u ctx.J one := ⟨hone.valid, hone.nodup⟩
+  have hv (v : Fin n) : NativeSemantics.Good ∅ ctx.u ctx.J (incidence v) :=
+    ⟨(hi v).valid, (hi v).nodup⟩
+  cases kind with
+  | hash ws digits =>
+    have h := FactorEvaluationSpace.result_good ctx hu hJ minus one incidence ho hv ws digits
+    exact ⟨h.valid, h.nodup⟩
+  | marked ls =>
+    have h := FactorEvaluationSpace.clauseResult_good ctx minus one incidence ho hv ls
+    exact ⟨h.valid, h.nodup⟩
+  | neutral => exact hone
+
+/-- Fold the selected factors using the original empty-support Product.run.
+    Each factor has its own incidence generator; only the accumulated product
+    crosses the recursive boundary. This is the numerical candidate consumed
+    by the restricted head scan, given actual factor inputs. -/
+def factorProductRun {p t n d : ℕ} [Fact p.Prime]
+    (ctx : Context p t n d)
+    (minus : SqrtLog.RingProgram.Code (Word (baseWidth p t)) d)
+    (one : FactorRaw p t n d)
+    (incidence : ℕ → Fin n → FactorRaw p t n d)
+    (kind : ℕ → FactorKind p t n d) :
+    List ℕ → FactorRaw p t n d
+  | [] => one
+  | id :: ids => Product.run p t ctx.modulus ctx.cache ctx.table ctx.u ctx.J
+      (factorRun ctx minus one (incidence id) (kind id))
+      (factorProductRun ctx minus one incidence kind ids) []
+
+theorem factorProductRun_good {p t n d : ℕ} [Fact p.Prime]
+    (ctx : Context p t n d) (hu : 0 < ctx.u) (hJ : 0 < ctx.J)
+    (minus : SqrtLog.RingProgram.Code (Word (baseWidth p t)) d)
+    (one : FactorRaw p t n d)
+    (incidence : ℕ → Fin n → FactorRaw p t n d)
+    (kind : ℕ → FactorKind p t n d)
+    (hone : TruncatedRingProgram.Good ∅ ctx.u ctx.J one)
+    (hi : ∀ id v, TruncatedRingProgram.Good ∅ ctx.u ctx.J (incidence id v))
+    (ids : List ℕ) :
+    TruncatedRingProgram.Good ∅ ctx.u ctx.J
+      (factorProductRun ctx minus one incidence kind ids) := by
+  induction ids with
+  | nil => exact hone
+  | cons id ids ih =>
+    exact TruncatedRingProgram.product_good p t ctx.modulus ctx.cache ctx.table ∅ ctx.u ctx.J
+      _ _ (factorRun_good ctx hu hJ minus one (incidence id) hone (hi id) (kind id)) ih
+
+/-- The product recurrence has exactly the decoded product semantics of the
+    executed native factor arithmetic. The interpretation of each source
+    factor and construction of its incidence rows are separate obligations. -/
+theorem factorProductRun_correct {p t n d : ℕ} [Fact p.Prime] [CommRing R]
+    (ctx : Context p t n d)
+    (scalar : ZMod (p ^ t) →+* R) (basis : Fin d → R)
+    (htable : ∀ i j, basis i * basis j =
+      ∑ k, scalar (wordValue p t (ctx.table i j k)) * basis k)
+    (minus : SqrtLog.RingProgram.Code (Word (baseWidth p t)) d)
+    (one : FactorRaw p t n d)
+    (incidence : ℕ → Fin n → FactorRaw p t n d)
+    (kind : ℕ → FactorKind p t n d)
+    (hone : TruncatedRingProgram.rawValue ctx.u ctx.J
+      (SqrtLog.RingProgram.denote
+        (SqrtLog.RingProgram.scalarRing p t ctx.modulus ctx.cache) scalar basis) one = 1)
+    (ids : List ℕ) :
+    let f := SqrtLog.RingProgram.denote
+      (SqrtLog.RingProgram.scalarRing p t ctx.modulus ctx.cache) scalar basis
+    TruncatedRingProgram.rawValue ctx.u ctx.J f
+      (factorProductRun ctx minus one incidence kind ids) =
+      (ids.map fun id => TruncatedRingProgram.rawValue ctx.u ctx.J f
+        (factorRun ctx minus one (incidence id) (kind id))).prod := by
+  dsimp only
+  induction ids with
+  | nil => exact hone
+  | cons id ids ih =>
+    rw [factorProductRun, TruncatedRingProgram.product_dense p t ctx.modulus ctx.cache
+      scalar basis ctx.table htable ctx.u ctx.J, ih]
+    rfl
+
+#print axioms specializeIncidence_good
+#print axioms specializeIncidence_correct
+#print axioms factorRun_good
+#print axioms factorProductRun_good
+#print axioms factorProductRun_correct
+
+
+/-- Compute the baseline and emitted incidence dictionary from paired
+    polynomial rows, then immediately specialize the shared correction. -/
+def lowIncidenceRun (t : ℕ) {d : ℕ} (model : RingModel.Data d)
+    (M : SubexpPreparedQuartic.Modulus 3 t)
+    (cache : SqrtLog.RingProgram.ScalarCache 3 t)
+    (J N : ℕ) (theta : DensePolynomialProgram.Coeff (baseWidth 3 t) d)
+    (rows : List (DensePolynomialProgram.Fixed.Array (baseWidth 3 t) d N × Bool))
+    (U : Finset (Fin rows.length)) : FactorRaw 3 t rows.length d :=
+  specializeIncidence 3 t M cache U
+    (QueryProducerSpace.emittedSource t model M cache J N theta rows)
+
+/-- The actual emitter supplies valid origin and singleton keys. -/
+theorem lowIncidenceRun_good (t : ℕ) (ht : 0 < t) {d : ℕ} (hd : 0 < d)
+    (model : RingModel.Data d) (M : SubexpPreparedQuartic.Modulus 3 t)
+    (cache : SqrtLog.RingProgram.ScalarCache 3 t)
+    (u J N : ℕ) (hu : 0 < u) (hJ : 0 < J)
+    (theta : DensePolynomialProgram.Coeff (baseWidth 3 t) d)
+    (rows : List (DensePolynomialProgram.Fixed.Array (baseWidth 3 t) d N × Bool))
+    (U : Finset (Fin rows.length)) :
+    TruncatedRingProgram.Good ∅ u J (lowIncidenceRun t model M cache J N theta rows U) := by
+  unfold lowIncidenceRun
+  apply specializeIncidence_good
+  unfold QueryProducerSpace.emittedSource
+  let ops := SqrtLog.RingProgram.modelRing t ht hd model M cache
+  simpa only [ops, SqrtLog.RingProgram.modelRing_program] using
+    (QueryProducerSpace.incidence_valid ops u J hu hJ theta
+      (PerturbationBetaProgram.runValue t model M cache theta
+        (PerturbationAssembly.pairedRows rows))
+      (fun v : Fin rows.length => rows[v].1.val))
+
+/-- Exact incidence-jet semantics, including the computed baseline. -/
+theorem lowIncidenceRun_correct (t : ℕ) (ht : 0 < t) {d : ℕ} (hd : 0 < d)
+    (model : RingModel.Data d) (M : SubexpPreparedQuartic.Modulus 3 t)
+    (cache : SqrtLog.RingProgram.ScalarCache 3 t)
+    (u J N : ℕ) (hu : 0 < u) (hJ : 0 < J)
+    (theta : DensePolynomialProgram.Coeff (baseWidth 3 t) d)
+    (rows : List (DensePolynomialProgram.Fixed.Array (baseWidth 3 t) d N × Bool))
+    (U : Finset (Fin rows.length)) :
+    let ops := SqrtLog.RingProgram.modelRing t ht hd model M cache
+    let beta := PerturbationBetaProgram.runValue t model M cache theta
+      (PerturbationAssembly.pairedRows rows)
+    TruncatedRingProgram.rawValue u J ops.decode
+      (lowIncidenceRun t model M cache J N theta rows U) =
+      Dense.ofPolynomial u J (Moments.jetEval
+        (fun v => if v ∈ U then (1 : model.O t) else 0)
+        (by intro v; split <;> simp)
+        (Moments.incidenceJet
+          (fun v : Fin rows.length => PerturbationProgram.polynomial ops (rows[v].1.val))
+          (ops.decode theta) (ops.decode beta))) := by
+  simpa only [lowIncidenceRun, specializeIncidence, QueryProducerSpace.emittedSource,
+    SqrtLog.RingProgram.modelRing_program] using
+    (QueryProducerSpace.normalized_incidence_dense t ht hd model M cache u J hu hJ U theta
+      (PerturbationBetaProgram.runValue t model M cache theta
+        (PerturbationAssembly.pairedRows rows))
+      (fun v : Fin rows.length => rows[v].1.val))
+
+/-- Bound retained dictionary entries, not peak runtime allocation. -/
+theorem lowIncidenceRun_length_le (t : ℕ) (ht : 0 < t) {d : ℕ} (hd : 0 < d)
+    (model : RingModel.Data d) (M : SubexpPreparedQuartic.Modulus 3 t)
+    (cache : SqrtLog.RingProgram.ScalarCache 3 t)
+    (u J N : ℕ) (hu : 0 < u) (hJ : 0 < J)
+    (theta : DensePolynomialProgram.Coeff (baseWidth 3 t) d)
+    (rows : List (DensePolynomialProgram.Fixed.Array (baseWidth 3 t) d N × Bool))
+    (U : Finset (Fin rows.length)) :
+    (lowIncidenceRun t model M cache J N theta rows U).length ≤ u * J :=
+  TruncatedRingProgram.empty_length_le
+    (lowIncidenceRun_good t ht hd model M cache u J N hu hJ theta rows U)
+
+/-- The high-variable branch retains a fixed Boolean ring code. -/
+def highIncidenceRun {t n d : ℕ} (u J : ℕ)
+    (c : SqrtLog.RingProgram.Code (Word (baseWidth 3 t)) d) :
+    FactorRaw 3 t n d :=
+  SqrtLog.Squarefree.Sparse.constant u J c
+
+/-- Constant keys respect both truncation bounds. -/
+theorem highIncidenceRun_good {t n d : ℕ} (u J : ℕ)
+    (c : SqrtLog.RingProgram.Code (Word (baseWidth 3 t)) d) :
+    TruncatedRingProgram.Good ∅ u J (highIncidenceRun (n := n) u J c) :=
+  TruncatedRingProgram.constant_good u J c
+
+#print axioms lowIncidenceRun_good
+#print axioms lowIncidenceRun_correct
+#print axioms lowIncidenceRun_length_le
+#print axioms highIncidenceRun_good
+
+end SpecializedFactors
+
+
+section SourceRows
+
+open OAI.Algorithms.SubexponentialSAT
+open SqrtLog LayoutProgram Subexp.ConstructivePacking MulticolorTypes
+open SubexpSymbolicCost SubexpTaylorExecution SubexpRepresentedRows
+
+/-- Use the original local row circuit and its computed node cache. -/
+def localSourceRun {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (u y : UniversalType r Q 1) :=
+  LayoutProgram.sourceCode (SqrtLog.RingProgram.modelProgram p.t p.model p.modulus p.cache)
+    p.nodeCache p.integerWord p.invDenom p.aWord.length p.R u 0 y
+
+/-- The native cache identities discharge every interpolation-node premise. -/
+theorem localSourceRun_correct {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (u y : UniversalType r Q 1) :
+    (mapCode p.ops.decode (localSourceRun p u y)).denote = p.rows u y := by
+  unfold localSourceRun SourceBank.Parameters.rows
+  rw [← SqrtLog.RingProgram.modelRing_program p.t p.ht p.hd p.model p.modulus p.cache]
+  exact LayoutProgram.sourceCode_decode p.ops p.integerWord p.hinteger p.denom p.invDenom
+    p.hinv p.nodeCache (p.model.nodeUnits p.t Q p.ht p.hfield)
+    (SourceCache.native_node p.t p.ht p.hd p.model p.modulus p.cache p.minusOne p.hfield)
+    (SourceCache.native_inverse p.t p.ht p.hd p.model p.modulus p.cache
+      p.minusOne p.hminus p.hfield)
+    (SourceCache.native_difference p.t p.ht p.hd p.model p.modulus p.cache
+      p.minusOne p.hminus p.hfield)
+    p.aWord.length p.R u 0 y
+
+/-- Total packed entries use the original uncovered-identity and block
+    membership branches, including out-of-range zero entries. -/
+def packedSourceRun {r Q d D : ℕ} (p : SourceBank.Parameters r Q d)
+    (P : PackingData (Fin D) (UniversalType r Q 1)) (row col : ℕ) :=
+  let ops := SqrtLog.RingProgram.modelProgram p.t p.model p.modulus p.cache
+  if hr : row < D then
+    if hc : col < D then
+      LayoutProgram.packedCode ops P (localSourceRun p) ⟨row, hr⟩ ⟨col, hc⟩
+    else .constant ops.zeroRun.1
+  else .constant ops.zeroRun.1
+
+theorem packedSourceRun_correct {r Q d D : ℕ} (p : SourceBank.Parameters r Q d)
+    (P : PackingData (Fin D) (UniversalType r Q 1)) (row col : ℕ) :
+    (mapCode p.ops.decode (packedSourceRun p P row col)).denote =
+      LayoutSourceRowsProgram.totalPackedSource p P row col := by
+  by_cases hr : row < D
+  · by_cases hc : col < D
+    · simp only [packedSourceRun, LayoutSourceRowsProgram.totalPackedSource,
+        LayoutSourceRowsProgram.packedSourceValue, dif_pos hr, dif_pos hc]
+      rw [LayoutProgram.packedValue_eq]
+      exact LayoutProgram.packedCode_decode p.ops P (localSourceRun p) p.rows
+        (localSourceRun_correct p) ⟨row, hr⟩ ⟨col, hc⟩
+    · simp only [packedSourceRun, LayoutSourceRowsProgram.totalPackedSource,
+        LayoutSourceRowsProgram.packedSourceValue, dif_pos hr, dif_neg hc]
+      change Polynomial.C (p.ops.decode p.ops.zeroRun.1) = 0
+      rw [p.ops.zero_correct, Polynomial.C_0]
+  · simp only [packedSourceRun, LayoutSourceRowsProgram.totalPackedSource, dif_neg hr]
+    change Polynomial.C (p.ops.decode p.ops.zeroRun.1) = 0
+    rw [p.ops.zero_correct, Polynomial.C_0]
+
+/-- The original finite source-row code uses the incidence lookup and the
+    original owner-fiber enumeration. -/
+def sourceRowCodeRun {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) :=
+  let ops := SqrtLog.RingProgram.modelProgram p.t p.model p.modulus p.cache
+  if (literal, ambient + factor) ∈ ps then
+    sumCode ops.zeroRun.1
+      ((LayoutOwnerFiberProgram.fiberIndices owner 0 ps).map
+        (packedSourceRun p P (ps.idxOf (literal, ambient + factor))))
+  else .constant ops.zeroRun.1
+
+/-- Decode the finite sum of packed source entries in its original order. -/
+private theorem packedSourceSum_correct {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (row : ℕ) (ids : List ℕ) :
+    (mapCode p.ops.decode
+      (sumCode p.ops.zeroRun.1 (ids.map (packedSourceRun p P row)))).denote =
+      (ids.map (LayoutSourceRowsProgram.totalPackedSource p P row)).sum := by
+  induction ids with
+  | nil =>
+    simp [sumCode, mapCode, SubexpRowInterpolation.PolynomialCode.denote,
+      p.ops.zero_correct]
+  | cons i ids ih =>
+    simp only [List.map_cons, sumCode, List.foldr_cons, mapCode,
+      SubexpRowInterpolation.PolynomialCode.denote, List.sum_cons]
+    rw [packedSourceRun_correct]
+    exact congrArg (fun x => LayoutSourceRowsProgram.totalPackedSource p P row i + x) ih
+
+/-- The constructed expression denotes the exact upstream sourceRowFamily. -/
+theorem sourceRowCodeRun_correct {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) :
+    (mapCode p.ops.decode (sourceRowCodeRun p ps P ambient factor literal owner)).denote =
+      LayoutSourceRowsProgram.sourceRowFamily ps ambient factor literal
+        (LayoutSourceRowsProgram.totalPackedSource p P) owner := by
+  by_cases h : (literal, ambient + factor) ∈ ps
+  · simp only [sourceRowCodeRun, LayoutSourceRowsProgram.sourceRowFamily,
+      if_pos h, LayoutSourceRowsProgram.ownerSum]
+    exact packedSourceSum_correct p ps P (ps.idxOf (literal, ambient + factor))
+      (LayoutOwnerFiberProgram.fiberIndices owner 0 ps)
+  · simp only [sourceRowCodeRun, LayoutSourceRowsProgram.sourceRowFamily, if_neg h]
+    change Polynomial.C (p.ops.decode p.ops.zeroRun.1) = 0
+    rw [p.ops.zero_correct, Polynomial.C_0]
+
+/-- Compile one source row at a time, with no complete packed matrix
+    materialized; read exactly the degree-bounded coefficient range. -/
+def coefficientRowRun {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) :
+    List (DensePolynomialProgram.Coeff (baseWidth 3 p.t) d) :=
+  let ops := SqrtLog.RingProgram.modelProgram p.t p.model p.modulus p.cache
+  let coefficients :=
+    (compileCodeProgram ops (sourceRowCodeRun p ps P ambient factor literal owner)).1
+  List.ofFn (fun i : Fin (p.R+1) => (readProgram ops.zeroRun.1 coefficients i.val).1)
+
+/-- The emitted dense row is always of the original fixed width. -/
+theorem coefficientRowRun_length {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) :
+    (coefficientRowRun p ps P ambient factor literal owner).length = p.R+1 := by
+  simp [coefficientRowRun]
+
+/-- Every retained coefficient equals the corresponding coefficient of the
+    upstream polynomial, with no assumption about the supplied row values. -/
+theorem coefficientRowRun_correct {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) (i : Fin (p.R+1)) :
+    p.ops.decode ((coefficientRowRun p ps P ambient factor literal owner)[i.val]'(
+      by rw [coefficientRowRun_length]; exact i.isLt)) =
+      (LayoutSourceRowsProgram.sourceRowFamily ps ambient factor literal
+        (LayoutSourceRowsProgram.totalPackedSource p P) owner).coeff i.val := by
+  let code := sourceRowCodeRun p ps P ambient factor literal owner
+  simp only [coefficientRowRun, List.getElem_ofFn]
+  change p.ops.decode
+      (readProgram p.ops.zeroRun.1 (compileCodeProgram p.ops.program code).1 i.val).1 = _
+  rw [readProgram_coeff p.ops _ p.ops.zero_correct, compileCodeProgram_denote,
+    sourceRowCodeRun_correct]
+
+/-- No coefficients are lost outside the fixed width: the upstream source
+    family has degree at most R. -/
+theorem sourceRowFamily_degree_bound {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) :
+    (LayoutSourceRowsProgram.sourceRowFamily ps ambient factor literal
+      (LayoutSourceRowsProgram.totalPackedSource p P) owner).natDegree ≤ p.R :=
+  LayoutSourceRowsProgram.sourceRowFamily_degree ps ambient factor literal
+    (LayoutSourceRowsProgram.totalPackedSource p P) owner p.R
+    (LayoutSourceRowsProgram.totalPackedSource_degree p P)
+
+/-- The complete coordinate family is directly consumable by lowIncidenceRun.
+    The fixed-width witness is checked by the length theorem, not chosen. -/
+def pairedCoefficientRows {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal : ℕ) (assignment : Fin ambient → Bool) :
+    List (DensePolynomialProgram.Fixed.Array (baseWidth 3 p.t) d (p.R+1) × Bool) :=
+  List.ofFn fun owner : Fin ambient =>
+    (⟨coefficientRowRun p ps P ambient factor literal owner.val,
+      coefficientRowRun_length p ps P ambient factor literal owner.val⟩, assignment owner)
+
+#print axioms localSourceRun_correct
+#print axioms packedSourceRun_correct
+#print axioms coefficientRowRun_length
+#print axioms sourceRowCodeRun_correct
+#print axioms coefficientRowRun_correct
+#print axioms sourceRowFamily_degree_bound
+
+end SourceRows
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

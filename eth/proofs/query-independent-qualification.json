@@ -8,33 +8,33 @@
   "candidates": [
     {
       "pr": 501,
-      "head": "31eb3abcf67be697371b61cbd3d250399bc99687",
+      "head": "5a8cdb53b0cd8f2e6ec2dbd37b09b1071d6da532",
       "module": "QueryStreamFrontendAdmission",
-      "git_blob": "17c8732fb6decfa652cb48f98da1e7784cfe2473"
+      "git_blob": "316ae7ebf89a922e5adb114c5ba89b6e0ec528e8"
     },
     {
       "pr": 502,
-      "head": "f8e7444c365110f79b11a2997d19c36b0627351b",
+      "head": "90804706b683798cf7d285b72e0c865e143518e8",
       "module": "QueryStreamHashIntegration",
-      "git_blob": "d25bec99cd0d9f57adbf01d89ac07cbf309e36ec"
+      "git_blob": "d9819f28e86660c35e78b4e4796f29fc7f9765f3"
     },
     {
       "pr": 503,
-      "head": "eff963babea57370329dbe95d1c2af0b2c514f4c",
+      "head": "39b4a6591fe7705e51ab0a752af490313badc1e3",
       "module": "QueryStreamOuterTotality",
-      "git_blob": "108595c31a33260c8b6ef32fb6d914344cf8f216"
+      "git_blob": "64a58fa09a2cf5d416eefb1635180cf22259c06f"
     },
     {
       "pr": 504,
-      "head": "f02050dcf42ebacbac7f11b5398886afc31669db",
+      "head": "bcc6989d52104b9c374174a553e579c677b05df9",
       "module": "QueryStreamCodeSearch",
-      "git_blob": "35c8a74d023ba4554fe609df6ffa4961a3fb6655"
+      "git_blob": "14e42db0f98aee7b1619de55affa6286ff6603b4"
     },
     {
       "pr": 505,
-      "head": "beebdbaaa999eb8eab7a252399fb0b1388fe2ad0",
+      "head": "1c13729529e5c32c057cef00cc273fc412fd8f20",
       "module": "QueryStreamHighScheduling",
-      "git_blob": "6dbb8f2aed3d58e5001aa1e4d669a30b5c564f4c"
+      "git_blob": "85e271aa3bd090d7ecc84348d8678b646279346d"
     }
   ],
   "qualification_only": true

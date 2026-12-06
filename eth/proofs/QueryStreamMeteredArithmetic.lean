@@ -119,6 +119,55 @@ theorem truncMulRun_erase {C : Type*} (ops : RingProgram C) {n : ℕ}
   funext k
   exact convolutionRun_erase ops a b k
 
+/-- The sum itself performs no scalar multiplication. All multiplication
+    calls are inherited from its actual operands. -/
+theorem sumRun_muls {C : Type*} (ops : RingProgram C) (xs : List (Result C)) :
+    (sumRun ops xs).2.muls = (xs.map fun x => x.2.muls).sum := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp [sumRun, addRun, Work.merge, ih]
+
+theorem convolutionRun_muls {C : Type*} (ops : RingProgram C) {n : ℕ}
+    (a b : Fin n → C) (k : Fin n) :
+    (convolutionRun ops a b k).2.muls = k.val + 1 := by
+  simp [convolutionRun, sumRun_muls, List.map_ofFn, List.sum_ofFn,
+    Function.comp_def, mulRun]
+
+theorem foldMuls {C : Type*} (xs : List (Result C)) (acc : Work) :
+    (xs.foldl (fun a x => a.merge x.2) acc).muls =
+      acc.muls + (xs.map fun x => x.2.muls).sum := by
+  induction xs generalizing acc with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.foldl_cons, ih, Work.merge, List.map_cons, List.sum_cons]
+    omega
+
+/-- This is the exact call count of the retained coefficient schedule, not
+    a bound on the scalar-ring implementation's internal bit operations. -/
+theorem truncMulRun_muls_sum {C : Type*} (ops : RingProgram C) {n : ℕ}
+    (a b : Fin n → C) :
+    (truncMulRun ops a b).2.muls = ∑ k : Fin n, (k.val + 1) := by
+  simp [truncMulRun, tabulateRun, foldMuls, List.Vector.toList_ofFn,
+    List.map_ofFn, List.sum_ofFn, Function.comp_def, convolutionRun_muls]
+
+private theorem triangular_twice (n : ℕ) :
+    2 * (∑ k : Fin n, (k.val + 1)) = n * (n + 1) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Fin.sum_univ_castSucc]
+    simp only [Fin.val_castSucc, Fin.val_last]
+    rw [Nat.mul_add, ih]
+    ring
+
+theorem truncMulRun_muls {C : Type*} (ops : RingProgram C) {n : ℕ}
+    (a b : Fin n → C) :
+    (truncMulRun ops a b).2.muls = n * (n + 1) / 2 := by
+  rw [truncMulRun_muls_sum]
+  have h := triangular_twice n
+  omega
+
 /-- The actual prepared coefficient-ring product returns both its original
     cost receipt and additional measured arithmetic-call counts. -/
 def modelTruncMulRun (t : ℕ) {d J : ℕ} (a : SqrtLog.RingModel.Data d)
@@ -149,5 +198,9 @@ example : fixture.2.cost = 42 := by decide
 #print axioms convolutionRun_erase
 #print axioms tabulateRun_erase
 #print axioms truncMulRun_erase
+#print axioms sumRun_muls
+#print axioms convolutionRun_muls
+#print axioms truncMulRun_muls_sum
+#print axioms truncMulRun_muls
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamMeteredArithmetic

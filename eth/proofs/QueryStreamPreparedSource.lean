@@ -1,0 +1,182 @@
+import QueryStreamConstructiveRing
+import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramPreparedSpec
+import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramPreparedCacheCanonical
+import OAI.Algorithms.SubexponentialSAT.SqrtLog.LayoutDenominatorProgramQuery
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.EncodingBounds
+import OAI.Algorithms.SubexponentialSAT.SqrtLog.IntegerRingLiftProgramSigned
+
+/-! Executable numerical preparation. Source geometry is an explicit native
+input; the mathematical denominator unit remains a proof-side view. -/
+
+namespace OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamPreparedSource
+
+open OAI SqrtLog SubexpLiftRing SubexpQuarticRing SubexpSymbolicCost
+open LayoutProgram LeafProgram LeafHeadSetupProgram
+open Subexp.ConstructivePacking MulticolorTypes
+open HashCircuitProgram HashCircuitProgram.Native NativeSemantics
+open MomentsProgram
+open QueryStreamConstructiveRing
+
+/-- Compute integer source coefficients with the original binary scanner,
+    not semantic quotient-ring coordinates or a unary magnitude loop. -/
+def integerRun {C : Type*} (ops : RingProgram C) (z : ℤ) : C :=
+  IntegerRingLiftProgram.signedValue
+    (fun a b => (ops.mulRun a b).1) (fun a b => (ops.addRun a b).1)
+    ops.zeroRun.1 ops.oneRun.1 (ops.negRun ops.oneRun.1).1
+    (countWord z.toNat) (countWord (-z).toNat)
+
+theorem integerRun_correct {C A : Type*} [CommRing A]
+    (ops : RepresentedRing C A) (z : ℤ) :
+    ops.decode (integerRun ops.program z) = (z : A) := by
+  unfold integerRun
+  rw [IntegerRingLiftProgram.signedValue_decode ops.decode _ _
+    ops.mul_correct ops.add_correct _ _ _ ops.zero_correct ops.one_correct
+    (by rw [ops.neg_correct, ops.one_correct]), countWord_toNat, countWord_toNat]
+  have h : (z.toNat : ℤ) - ((-z).toNat : ℤ) = z := by omega
+  rw [h]
+
+/-- Generate fixed-width cache words in the exact original order. -/
+def cacheWordsRun (s : Native.Inputs) : List (List Bool) :=
+  (List.range s.R).map (fun i =>
+    fixedBits s.width.length (LayoutCoefficientRecurrence.H s.height.length i))
+
+/-- Overflow is checked against the original mathematical natural values.
+    In particular, truncated fixed-width words are never silently accepted. -/
+def checkedCacheRun (s : Native.Inputs) :
+    Option {words : List (List Bool) // CacheCorrect s.height (unary s.R) s.width words} :=
+  let words := cacheWordsRun s
+  if h : words.map BinaryArithmetic.toNat =
+      (List.range s.R).map (LayoutCoefficientRecurrence.H s.height.length) then
+    some ⟨words, by
+      refine ⟨?_, ?_, ?_⟩
+      · simp [words, cacheWordsRun, unary]
+      · intro w hw
+        obtain ⟨i, _, rfl⟩ := List.mem_map.mp hw
+        exact fixedBits_length _ _
+      · simpa [unary] using h⟩
+  else none
+
+theorem cacheWordsRun_correct (s : Native.Inputs)
+    (h : ∀ i < s.R, LayoutCoefficientRecurrence.H s.height.length i < 2^s.width.length) :
+    CacheCorrect s.height (unary s.R) s.width (cacheWordsRun s) := by
+  refine ⟨by simp [cacheWordsRun, unary], ?_, ?_⟩
+  · intro w hw
+    obtain ⟨i, _, rfl⟩ := List.mem_map.mp hw
+    exact fixedBits_length _ _
+  · simp only [cacheWordsRun, List.map_map, Function.comp_def, unary, List.length_replicate]
+    apply List.map_congr_left
+    intro i hi
+    exact toNat_fixedBits_of_lt _ _ (h i (List.mem_range.mp hi))
+
+theorem checkedCacheRun_complete (s : Native.Inputs)
+    (h : ∀ i < s.R, LayoutCoefficientRecurrence.H s.height.length i < 2^s.width.length) :
+    ∃ out, checkedCacheRun s = some out ∧ out.val = cacheWordsRun s := by
+  have hc := cacheWordsRun_correct s h
+  unfold checkedCacheRun
+  dsimp only
+  have hv := hc.2.2
+  simp only [unary, List.length_replicate] at hv
+  simp only [dif_pos hv]
+  exact ⟨_, rfl, rfl⟩
+
+/-- Ring, inverse half, generated indicator, and denominator inverse are
+    executable numerical data; no target polynomial or count is stored. -/
+structure Payload (t d : ℕ) where
+  ring : PreparedRing t d
+  half : SqrtLog.RingProgram.ScalarCode 3 t
+  indicator : SqrtLog.RingProgram.Code (SqrtLog.RingProgram.ScalarCode 3 t) (3*t)
+  invDenom : SqrtLog.RingProgram.Code (SqrtLog.RingProgram.ScalarCode 3 t) d
+
+def preparePayloadRun (t d R : ℕ) (ht : 0 < t) (hd : 0 < d) : Payload t d :=
+  let p := prepareRun t d ht hd
+  let half := (IdempotentProgram.halfRun
+    (SqrtLog.RingProgram.scalarProgram 3 t p.modulus p.cache) t).1
+  ⟨p, half, IdempotentProgram.binaryLiftWords t p.modulus p.cache half,
+    LayoutDenominatorProgramQuery.value t p.model p.modulus p.cache half R⟩
+
+theorem preparePayloadRun_indicator (t d R : ℕ) (ht : 0 < t) (hd : 0 < d) :
+    let p := preparePayloadRun t d R ht hd
+    p.indicator = IdempotentProgram.binaryLiftWords t p.ring.modulus p.ring.cache p.half :=
+  rfl
+
+theorem preparePayloadRun_half (t d R : ℕ) (ht : 0 < t) (hd : 0 < d) :
+    let p := preparePayloadRun t d R ht hd
+    2 * wordValue 3 t p.half = 1 := by
+  exact IdempotentProgram.halfRun_inverse
+    (SqrtLog.RingProgram.scalarRing 3 t (prepareRun t d ht hd).modulus
+      (prepareRun t d ht hd).cache)
+
+/-- Replace the original semantic integer encoder by the actual scanner.
+    This adapter retains the mathematical denominator field; constructing
+    that field at runtime is not required by the numerical row evaluator. -/
+def bankWithIntegerRun {r Q d : ℕ} (p : SourceBank.Parameters r Q d) :
+    SourceBank.Parameters r Q d :=
+  { p with
+    integerWord := integerRun (SqrtLog.RingProgram.modelProgram p.t p.model p.modulus p.cache)
+    hinteger := integerRun_correct p.ops }
+
+theorem bankWithIntegerRun_decode {r Q d : ℕ} (p : SourceBank.Parameters r Q d) (z : ℤ) :
+    (bankWithIntegerRun p).ops.decode ((bankWithIntegerRun p).integerWord z) =
+      (z : p.model.O p.t) :=
+  (bankWithIntegerRun p).hinteger z
+
+/-- Construct the actual factor record from checked geometry, prepared bank,
+    original query words and generated indicator. The identity dictionary
+    comes from executable ring callbacks, not a semantic coefficient. -/
+def factorSpecRun {r Q n d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (q : LeafQueryFrontend.Query) (hv : q.Valid) (J : ℕ) (hJ : 0 < J)
+    (source : List (List (SAT.Literal (Fin n))))
+    (hc : q.clauses = HashInputProgram.Expansion.encodedClauses source)
+    (theta : DensePolynomialProgram.Coeff (baseWidth 3 p.t) d)
+    (width : List Bool) (hw : width.length = baseWidth 3 p.t)
+    (code : SqrtLog.RingProgram.Code (SqrtLog.RingProgram.ScalarCode 3 p.t) (3*p.t)) :
+    Factor.Spec r Q n d where
+  p := p
+  ps := ps
+  packing := P
+  u := p.t
+  J := J
+  hu := p.ht
+  hJ := hJ
+  theta := theta
+  width := width
+  widthLength := hw
+  minus := p.minusOne
+  minusValue := p.hminus
+  one := NodeNative.originEntries
+    (SqrtLog.RingProgram.modelProgram p.t p.model p.modulus p.cache).oneRun.1
+  oneGood := PreparedSource.origin_good p p.t J p.ht hJ
+  oneValue := PreparedSource.origin_value p p.t J p.ht hJ
+  source := source
+  rows := q.rows.map (List.map (fun a => (Fin.cast (congrArg List.length hc) a.1,a.2)))
+  bitWidth := q.width.length
+  bitWidthPositive := hv.1
+  sourceBound := by simpa only [hc] using hv.2.2.2.1
+  code := code
+  marked := q.mark.isSome
+  mark := (q.mark.map Fin.val).getD 0
+  markValid := by
+    have h := PreparedSource.markIndex_valid q
+    simpa only [PreparedSource.markIndex, hc,
+      HashInputProgram.Expansion.encodedClauses, List.length_map] using h
+
+theorem factorSpecRun_eq {r Q n d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (q : LeafQueryFrontend.Query) (hv : q.Valid) (J : ℕ) (hJ : 0 < J)
+    (source : List (List (SAT.Literal (Fin n))))
+    (hc : q.clauses = HashInputProgram.Expansion.encodedClauses source)
+    (theta : DensePolynomialProgram.Coeff (baseWidth 3 p.t) d)
+    (width : List Bool) (hw : width.length = baseWidth 3 p.t)
+    (code : SqrtLog.RingProgram.Code (SqrtLog.RingProgram.ScalarCode 3 p.t) (3*p.t)) :
+    factorSpecRun p ps P q hv J hJ source hc theta width hw code =
+      PreparedSource.factorSpec p ps P q hv J hJ source hc theta width hw code := rfl
+
+#print axioms integerRun_correct
+#print axioms cacheWordsRun_correct
+#print axioms checkedCacheRun_complete
+#print axioms preparePayloadRun_half
+#print axioms bankWithIntegerRun_decode
+#print axioms factorSpecRun_eq
+
+end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamPreparedSource

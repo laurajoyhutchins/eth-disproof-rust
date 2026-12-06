@@ -28,7 +28,9 @@ concurrency:
 jobs:
   constructive-pairs:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # The expanded pinned visitor closure exceeded 45 minutes on a cold cache.
+    # Preserve bounded two-job builds rather than risk runner memory exhaustion.
+    timeout-minutes: 90
     env:
       ORIGINAL_SOURCE_SHA: 4eaee87548250b2682affda7d05d947c05554bae
       ORIGINAL_MATHLIB_SHA: d13f23b723b8a846827a245b89c10fc7d3f11612

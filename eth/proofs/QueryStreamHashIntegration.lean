@@ -93,12 +93,13 @@ theorem selectFromCodeRun_zero {n m B : ℕ} (clauses : Fin m → SAT.Clause (Fi
       (HashInput.violationWeight clauses) value (candidateRun m depth)
       (lastRank m depth) (HashGreedyCNF.reference hc) initial n m
     · simp [SAT.Assignment]
-    · exact HashInput.violationWeight_le clauses
+    · simpa using HashInput.violationWeight_le clauses
     · intro _ _ _ _
       rfl
     · intro i
       exact candidateRun_covers (HashFamily.enumerate m depth (Fin.cast hc.symm i))
-    · rw [initialRun_eq]
+    · dsimp only [initial]
+      rw [initialRun_eq]
       exact HashGreedyCNF.initial_coverage clauses hm hc _
         (HashGreedyCode.initial_code_distance hm hB shifts Q hs hQ)
 

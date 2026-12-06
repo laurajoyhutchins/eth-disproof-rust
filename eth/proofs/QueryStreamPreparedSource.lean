@@ -1,4 +1,6 @@
 import QueryStreamConstructiveRing
+import QueryStreamConstructivePacking
+import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafHeadSetupProgramNativeAddressedQuery
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramPreparedSpec
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramPreparedCacheCanonical
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LayoutDenominatorProgramQuery
@@ -36,13 +38,13 @@ theorem integerRun_correct {C A : Type*} [CommRing A]
   rw [h]
 
 /-- Generate fixed-width cache words in the exact original order. -/
-def cacheWordsRun (s : Native.Inputs) : List (List Bool) :=
+def cacheWordsRun (s : LeafHeadSetupProgram.Native.Inputs) : List (List Bool) :=
   (List.range s.R).map (fun i =>
     fixedBits s.width.length (LayoutCoefficientRecurrence.H s.height.length i))
 
 /-- Overflow is checked against the original mathematical natural values.
     In particular, truncated fixed-width words are never silently accepted. -/
-def checkedCacheRun (s : Native.Inputs) :
+def checkedCacheRun (s : LeafHeadSetupProgram.Native.Inputs) :
     Option {words : List (List Bool) // CacheCorrect s.height (unary s.R) s.width words} :=
   let words := cacheWordsRun s
   if h : words.map BinaryArithmetic.toNat =
@@ -56,7 +58,7 @@ def checkedCacheRun (s : Native.Inputs) :
       · simpa [unary] using h⟩
   else none
 
-theorem cacheWordsRun_correct (s : Native.Inputs)
+theorem cacheWordsRun_correct (s : LeafHeadSetupProgram.Native.Inputs)
     (h : ∀ i < s.R, LayoutCoefficientRecurrence.H s.height.length i < 2^s.width.length) :
     CacheCorrect s.height (unary s.R) s.width (cacheWordsRun s) := by
   refine ⟨by simp [cacheWordsRun, unary], ?_, ?_⟩
@@ -68,7 +70,7 @@ theorem cacheWordsRun_correct (s : Native.Inputs)
     intro i hi
     exact toNat_fixedBits_of_lt _ _ (h i (List.mem_range.mp hi))
 
-theorem checkedCacheRun_complete (s : Native.Inputs)
+theorem checkedCacheRun_complete (s : LeafHeadSetupProgram.Native.Inputs)
     (h : ∀ i < s.R, LayoutCoefficientRecurrence.H s.height.length i < 2^s.width.length) :
     ∃ out, checkedCacheRun s = some out ∧ out.val = cacheWordsRun s := by
   have hc := cacheWordsRun_correct s h
@@ -178,5 +180,81 @@ theorem factorSpecRun_eq {r Q n d : ℕ} (p : SourceBank.Parameters r Q d)
 #print axioms preparePayloadRun_half
 #print axioms bankWithIntegerRun_decode
 #print axioms factorSpecRun_eq
+
+
+section NativeGeometry
+
+open LeafParametersProgram
+open QueryStreamConstructivePacking
+open Subexp
+
+/-- A computable copy of the original proof-side packing problem constructor. -/
+def packingProblemRun (q : LeafQueryFrontend.Query) (k : ℕ)
+    (hg : Guard (q.input k)) : PackingCallerProgram.Problem where
+  scopes := q.scopeRows
+  n := BinaryArithmetic.toNat q.ambient
+  mask := q.forward
+  mask_le := by simp [LeafQueryFrontend.Query.forward, LeafQueryFrontend.highMask]
+  r := (produce (q.input k)).r
+  Q := (produce (q.input k)).Q
+  s := (produce (q.input k)).epsilonDen
+  hr := lt_of_lt_of_le (by decide : 0 < 2) (produce_r_ge_two _)
+  hQ := by have h := hg.2.2.2.2.2.2.1; omega
+  hs := produce_epsilonDen_pos _ hg.2.2.2.1
+
+theorem packingProblemRun_eq (q : LeafQueryFrontend.Query) (k : ℕ)
+    (hg : Guard (q.input k)) :
+    packingProblemRun q k hg = LeafProgram.Query.packingProblem q k hg := rfl
+
+/-- Construct addressed native source geometry directly from the guarded
+    query and the selected assignment words. The bound proofs are inherited
+    from the pinned native constructor; no chosen cache or matrix is used. -/
+def nativeInputsRun (q : LeafQueryFrontend.Query) (k : ℕ)
+    (hg : Guard (q.input k))
+    (a : Word (packingProblemRun q k hg).r (packingProblemRun q k hg).Q)
+    (tail : List (Word (packingProblemRun q k hg).r (packingProblemRun q k hg).Q))
+    (i : Fin (packingProblemRun q k hg).Q) : LeafHeadSetupProgram.Native.Inputs where
+  n := (packingProblemRun q k hg).n
+  N := (packingProblemRun q k hg).factors
+  r := (packingProblemRun q k hg).r
+  Q := (packingProblemRun q k hg).Q
+  D := (packingProblemRun q k hg).incidences
+  R := (produce (q.input k)).R
+  occurrence := (q.input k).occurrence
+  packing := packingRun (packingProblemRun q k hg) a tail
+  node := i
+  plans := PackingIncidenceInput.addressedEntries q.scopeRows
+    (packingProblemRun q k hg).n q.forward
+  rows := ((packingProblemRun q k hg).words a tail).map ReadPlan.encodeWord
+  low := q.forward.map Bool.not
+  height := unary (TailInterval.intervalStart (produce (q.input k)).r
+    (produce (q.input k)).Q (produce (q.input k)).R)
+  width := unary (1+2*(TailInterval.intervalStart (produce (q.input k)).r
+    (produce (q.input k)).Q (produce (q.input k)).R)*(produce (q.input k)).R+
+      (produce (q.input k)).Q)
+  plans_length := (LeafHeadSetupProgram.Native.queryInputsAddressed q k hg a tail i).plans_length
+  rows_length := (LeafHeadSetupProgram.Native.queryInputsAddressed q k hg a tail i).rows_length
+  rows_width := (LeafHeadSetupProgram.Native.queryInputsAddressed q k hg a tail i).rows_width
+  height_le := (LeafHeadSetupProgram.Native.queryInputsAddressed q k hg a tail i).height_le
+  width_boot := (LeafHeadSetupProgram.Native.queryInputsAddressed q k hg a tail i).width_boot
+  width_node := (LeafHeadSetupProgram.Native.queryInputsAddressed q k hg a tail i).width_node
+  fiber_degree := (LeafHeadSetupProgram.Native.queryInputsAddressed q k hg a tail i).fiber_degree
+
+theorem nativeInputsRun_eq (q : LeafQueryFrontend.Query) (k : ℕ)
+    (hg : Guard (q.input k))
+    (a : Word (packingProblemRun q k hg).r (packingProblemRun q k hg).Q)
+    (tail : List (Word (packingProblemRun q k hg).r (packingProblemRun q k hg).Q))
+    (i : Fin (packingProblemRun q k hg).Q) :
+    nativeInputsRun q k hg a tail i =
+      LeafHeadSetupProgram.Native.queryInputsAddressed q k hg a tail i := by
+  unfold nativeInputsRun LeafHeadSetupProgram.Native.queryInputsAddressed
+    LeafHeadSetupProgram.Native.queryInputs
+  rw [packingRun_eq]
+  rfl
+
+#print axioms packingProblemRun_eq
+#print axioms nativeInputsRun_eq
+
+end NativeGeometry
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamPreparedSource

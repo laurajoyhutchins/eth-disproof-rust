@@ -1293,13 +1293,15 @@ theorem sourceFactorRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
   by_cases hf : f < q.rows.length
   · have he := FactorAssignmentCallback.hash_step_value (q := q) (one := one)
       (seed := one) (f := f) s mask inc hng hng ho hi hj hf
+    dsimp only at he
     rw [hmul, hov, one_mul] at he
     simpa only [sourceFactorKind, dif_pos hf, factorRun] using he
-  · by_cases hm : q.marked && decide (f = q.rows.length) = true
-    · have hmark := Bool.and_eq_true.mp hm
+  · by_cases hm : (q.marked && decide (f = q.rows.length)) = true
+    · have hmark : q.marked = true ∧ f = q.rows.length := by
+        simpa using hm
       have he := FactorAssignmentCallback.marked_step_value (q := q) (one := one)
-        (seed := one) (f := f) s mask inc hng hng ho hi hj hmark.1
-        (of_decide_eq_true hmark.2)
+        (seed := one) (f := f) s mask inc hng hng ho hi hj hmark.1 hmark.2
+      dsimp only at he
       rw [hmul, hov, one_mul] at he
       simpa only [sourceFactorKind, dif_neg hf, if_pos hm, factorRun] using he
     · simp only [sourceFactorKind, dif_neg hf, if_neg hm, factorRun,
@@ -1453,14 +1455,15 @@ theorem sourceHeadRun_fiberValue {r Q n d h rows : ℕ}
   unfold QueryVisitorHead.fiberValue
   apply Fintype.sum_equiv enumerate
   intro i
-  rw [← hgate i]
-  split_ifs
-  · have hp := sourceProductRun_residual q H high (assignment i) (state i) mask
+  by_cases hg : restrictedGate A rep support i = true
+  · simp only [if_pos hg, if_pos ((hgate i).mp hg)]
+    have hp := sourceProductRun_residual q H high (assignment i) (state i) mask
       (hmask i) (hhigh i) (hfixed i) (hbits i) hzero ids
     rw [hU] at hp
     rw [hp, HeadSourceLocality.sourceProduct_assignment_word q H high
       (state i) _ (h145 i) ids]
-  · rfl
+  · have hno := fun h => hg ((hgate i).mpr h)
+    simp only [if_neg hg, if_neg hno]
 
 #print axioms addressedSource_high_zero
 #print axioms sourceHeadRun_fiberValue
@@ -1514,6 +1517,7 @@ theorem orderedHeadGate {r Q n d : ℕ} (q : Factor.Spec r Q n d)
   change restrictedGate A rep (orderedSupport js hb E) i = true ↔ _
   have henum (k : Fin (2^js.length)) :
       e (enum k) = AttainedSignatures.assignmentEquiv js.length k := by
+    change e (e.symm (AttainedSignatures.assignmentEquiv js.length k)) = _
     exact Equiv.apply_symm_apply e _
   have hkey (k : Fin (2^js.length)) :
       AttainedSignatures.integerKey A k =

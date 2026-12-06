@@ -14,6 +14,7 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryJetSemantics
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.HeadSourceLocality
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryVisitorHead
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.SignatureKeySource
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.SignatureTupleRun
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.PackingIncidenceInputAddressed
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafStatisticsSemanticsEnumeration
 
@@ -1800,5 +1801,70 @@ theorem orderedLeafRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
 #print axioms orderedLeafRun_correct
 
 end IntegratedHeadLeaf
+
+
+section ProducedLeaf
+
+open SqrtLog LeafProgram
+open SignatureTupleSource SignatureTupleDFS SignatureTupleTraversal
+open MomentsProgram TruncatedRingProgram
+
+/-- The numerical leaf uses the original selected columns, matrix and
+    factor IDs. It consumes ranks rather than proof-side representatives. -/
+def producedLeafRun (s : ProducedSource) {d : ℕ}
+    (q : Factor.Spec s.input.r s.input.Q s.input.n d)
+    (H E U : Finset (Fin s.input.n)) (high : H → Bool)
+    (owner : Fin q.ps.length → Fin s.input.n)
+    (head : Fin s.input.Q → Fin s.input.n → Fin s.input.r)
+    (facts : QueryVisitorHead.SourceFacts s.input q H owner s.owner head)
+    (rep : (g : Fin s.input.r) → Fin (2^s.headSize g.val)) :=
+  orderedLeafRun q H E U high (head s.input.node)
+    (fun g => LeafHeadSetupProgram.selectedHeads s.input.n s.input.rows s.input.low
+      (s.base + g.val))
+    (fun _ => HeadIdentifierProgram.chosenIds_bound _ _)
+    (fun g j i => SignatureTupleLoader.integerMatrix s.input s.owner
+      (s.base + g.val) (Fin.cast facts.dimension j) i)
+    rep (QueryVisitorHead.factorIds s.input)
+
+/-- The numerical leaf agrees with the original attained-signature emission.
+    The source certificate contains no precomputed numerical score. -/
+theorem producedLeafRun_correct (s : ProducedSource) {d : ℕ}
+    (q : Factor.Spec s.input.r s.input.Q s.input.n d)
+    (H E U : Finset (Fin s.input.n)) (high : H → Bool)
+    (owner : Fin q.ps.length → Fin s.input.n)
+    (head : Fin s.input.Q → Fin s.input.n → Fin s.input.r)
+    (facts : QueryVisitorHead.SourceFacts s.input q H owner s.owner head)
+    (hu : q.u = q.p.t)
+    (ancestors : Prefix (Representatives s.key) s.input.r) :
+    decodeArray q.p.ops.decode
+      (producedLeafRun s q H E U high owner head facts (fun g => (ancestors g).val)).1 =
+      SignatureTupleRun.emittedValue s q H E U high owner head facts ancestors := by
+  let js := fun (g : Fin s.input.r) =>
+    LeafHeadSetupProgram.selectedHeads s.input.n s.input.rows s.input.low (s.base + g.val)
+  have hb : ∀ g v, v ∈ js g → v < s.input.n :=
+    fun _ => HeadIdentifierProgram.chosenIds_bound _ _
+  have hn : ∀ g, (js g).Nodup :=
+    fun _ => HeadIdentifierProgram.chosenIds_nodup _ _
+  have hs : ∀ g (v : Fin s.input.n), v.val ∈ js g ↔
+      ∃ _ : v ∉ H, head s.input.node v = g := facts.selected
+  let A := fun (g : Fin s.input.r) (j : Fin q.ps.length) (i : Fin (js g).length) =>
+    SignatureTupleLoader.integerMatrix s.input s.owner (s.base + g.val)
+      (Fin.cast facts.dimension j) i
+  have hA : ∀ g j i, A g j i = LayoutProducedMatrix.literalNat q.packing owner
+      q.p.aWord.length q.p.R s.input.node j.val ((js g).get i) := by
+    intro g j i
+    unfold A SignatureTupleLoader.integerMatrix
+    exact (facts.literal j.val ((js g).get i)).symm
+  have he := orderedLeafRun_correct q s.input.node H E U high owner head
+    js hb hn hs A hA (fun g => (ancestors g).val)
+    (QueryVisitorHead.factorIds s.input) facts.source_zero
+  unfold producedLeafRun SignatureTupleRun.emittedValue
+  refine he.trans ?_
+  simp only [QueryVisitorHead.headValue, hu, SignatureTupleRun.emittedRepresentatives,
+    orderedHeadEnumeration, Equiv.trans_apply, js, ProducedSource.headSize]
+
+#print axioms producedLeafRun_correct
+
+end ProducedLeaf
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

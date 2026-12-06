@@ -90,4 +90,61 @@ theorem recoverNodesRun_correct (t : ℕ) (ht : 0 < t) {d Q J : ℕ} [NeZero Q]
 #print axioms producedNodeJet_correct
 #print axioms recoverNodesRun_correct
 
+
+section SharedTarget
+
+/-- Keep the entire prepared source fixed across interpolation nodes.
+    Only the executable node code changes; neither packing nor factor
+    source nor the idempotent indicator is regenerated. -/
+def atNode {r Q n d : ℕ} (q : Factor.Spec r Q n d) (i : Fin Q) :
+    Factor.Spec r Q n d :=
+  { q with theta := RingNodeProgram.nodeCode q.p.t d (i.val+1) }
+
+theorem atNode_target {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H : Finset (Fin n)) (high : H → Bool) (i : Fin Q) :
+    specTarget (atNode q i) H high = specTarget q H high := rfl
+
+/-- Recover the actual conditioned ternary source count, not an arbitrary
+    value furnished to the evaluator. The native source degree theorem and
+    binary indicator theorem supply the target degree and constant term.
+    The only numerical interface still to instantiate is nodeRun. -/
+theorem recoverSourceCount_correct {r Q n d : ℕ} [NeZero Q]
+    (q : Factor.Spec r Q n d) (H : Finset (Fin n)) (high : H → Bool)
+    (half : SqrtLog.RingProgram.ScalarCode 3 q.p.t)
+    (hcode : q.code = IdempotentProgram.binaryLiftWords q.p.t q.p.modulus q.p.cache half)
+    (hhalf : 2 * wordValue 3 q.p.t half = 1)
+    (k factors : ℕ) (hwidth : ∀ clause ∈ q.source, clause.length ≤ k)
+    (hfactors : q.rows.length ≤ factors)
+    (horder : Reconstruction.jetOrder
+      (Reconstruction.markedDegreeBound k q.p.R factors q.p.t) Q ≤ q.J)
+    (hcount : NodeSemantics.ternaryFixedHighCount H high
+      (sourceHashes q) q.marked q.markedClause ≤ 2^n)
+    (hlarge : 2^n < 3^q.p.t)
+    (nodeRun : Fin Q → Fin q.J → SqrtLog.RingProgram.Code
+      (SqrtLog.RingProgram.ScalarCode 3 q.p.t) d)
+    (hnode : ∀ i, decodeArray q.p.ops.decode (nodeRun i) =
+      Truncated.ofPolynomial q.J ((specTarget (atNode q i) H high).comp
+        (X + C (q.p.ops.decode (atNode q i).theta)))) :
+    recoverNodesRun q.p.t q.p.hd q.p.model q.p.modulus q.p.cache nodeRun =
+      NodeSemantics.ternaryFixedHighCount H high
+        (sourceHashes q) q.marked q.markedClause := by
+  have hdegree := specTarget_degree q H high k factors q.p.hQ hwidth hfactors
+  have hdegree' : (specTarget q H high).natDegree < Q*q.J :=
+    hdegree.trans_le (Nat.mul_le_mul_left Q horder)
+  have hconstant := specTarget_count q q.p.modulus q.p.cache half hcode hhalf H high
+  apply recoverNodesRun_correct q.p.t q.p.ht q.p.hd q.p.model q.p.modulus
+    q.p.cache q.p.hfield q.hJ nodeRun (specTarget q H high) hdegree'
+  · intro i
+    have hi := hnode i
+    rw [atNode_target] at hi
+    exact hi
+  · simpa using hcount
+  · simpa using hlarge
+  · exact hconstant
+
+#print axioms atNode_target
+#print axioms recoverSourceCount_correct
+
+end SharedTarget
+
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamNodeJetIntegration

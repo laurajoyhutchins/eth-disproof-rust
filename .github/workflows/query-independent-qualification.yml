@@ -1,0 +1,208 @@
+name: Independent QueryStream qualification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/query-independent-qualification.yml'
+      - 'eth/proofs/query-independent-qualification.json'
+      - 'eth/proofs/query-independent-targets.txt'
+      - 'eth/scripts/build_query_independent_dependencies.sh'
+      - 'eth/proofs/QueryStreamFrontendAdmission.lean'
+      - 'eth/proofs/QueryStreamHashIntegration.lean'
+      - 'eth/proofs/QueryStreamOuterTotality.lean'
+      - 'eth/proofs/QueryStreamCodeSearch.lean'
+      - 'eth/proofs/QueryStreamHighScheduling.lean'
+  workflow_dispatch:
+    inputs:
+      clean_dependencies:
+        description: Rebuild without upstream project cache
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: query-independent-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  independent-qualification:
+    runs-on: ubuntu-24.04
+    # Leave room for bounded build stages and cache uploads before the job deadline.
+    timeout-minutes: 120
+    env:
+      ORIGINAL_SOURCE_SHA: 4eaee87548250b2682affda7d05d947c05554bae
+      ORIGINAL_MATHLIB_SHA: d13f23b723b8a846827a245b89c10fc7d3f11612
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Fetch the unchanged pinned OpenAI mathematical definitions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p upstream/openai-math
+          git -C upstream/openai-math init -q
+          git -C upstream/openai-math remote add origin https://github.com/openai/math.git
+          git -C upstream/openai-math sparse-checkout init --cone
+          git -C upstream/openai-math sparse-checkout set lean/OAI/Algorithms/SubexponentialSAT
+          git -C upstream/openai-math fetch --depth 1 --filter=blob:none origin "$ORIGINAL_SOURCE_SHA"
+          git -C upstream/openai-math checkout -q --detach FETCH_HEAD
+          test "$(git -C upstream/openai-math rev-parse HEAD)" = "$ORIGINAL_SOURCE_SHA"
+          test -z "$(git -C upstream/openai-math status --porcelain --untracked-files=no)"
+          ln -s "$GITHUB_WORKSPACE/upstream/openai-math/lean/OAI" instrumentation/lean-env/OAI
+
+      - name: Restore pinned Lean 4.34.1 and Mathlib
+        uses: leanprover/lean-action@fe408643ea7367d8c0404a8be3975bb145f5fb64 # v1.7.0
+        with:
+          lake-package-directory: instrumentation/lean-env
+          auto-config: false
+          use-github-cache: false
+          use-mathlib-cache: true
+          build: false
+          test: false
+          lint: false
+          mk_all-check: false
+
+      - name: Verify immutable dependency inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C instrumentation/lean-env/.lake/packages/mathlib rev-parse HEAD)" = "$ORIGINAL_MATHLIB_SHA"
+          git diff --exit-code -- instrumentation/lean-env/lean-toolchain instrumentation/lean-env/lakefile.lean instrumentation/lean-env/lake-manifest.json
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import subprocess
+          root = pathlib.Path("instrumentation/lean-env")
+          manifest = json.loads((root / "lake-manifest.json").read_text())
+          for package in manifest["packages"]:
+              assert package["type"] == "git", package
+              checkout = root / ".lake/packages" / package["name"]
+              actual = subprocess.check_output(
+                  ["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True
+              ).strip()
+              if actual != package["rev"]:
+                  raise RuntimeError(f"{package['name']}: {actual} != {package['rev']}")
+              subprocess.run(
+                  ["git", "-C", str(checkout), "diff", "--exit-code", "HEAD", "--"],
+                  check=True,
+              )
+          PY
+
+      - name: Restore compatible upstream dependencies
+        id: upstream-cache
+        if: ${{ !inputs.clean_dependencies }}
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: instrumentation/lean-env/.lake/build
+          key: query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-complete-${{ hashFiles('eth/proofs/query-independent-targets.txt') }}
+          restore-keys: |
+            query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-checkpoint-${{ hashFiles('eth/proofs/query-independent-targets.txt') }}-
+            query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-complete-
+            query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-checkpoint-
+
+      - name: Initialize clean dependency build
+        if: ${{ inputs.clean_dependencies }}
+        run: rm -rf instrumentation/lean-env/.lake/build
+
+      - name: Build upstream core stage
+        id: build-core
+        shell: bash
+        run: bash eth/scripts/build_query_independent_dependencies.sh 3 30
+
+      # A normal stage failure or internal timeout still leaves a reusable
+      # upstream-only checkpoint. The candidate gate remains failed/skipped.
+      - name: Checkpoint upstream core stage
+        if: ${{ !cancelled() && !inputs.clean_dependencies && steps.upstream-cache.outputs.cache-hit != 'true' && (steps.build-core.outcome == 'success' || steps.build-core.outcome == 'failure') }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: instrumentation/lean-env/.lake/build
+          key: query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-checkpoint-${{ hashFiles('eth/proofs/query-independent-targets.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}-core
+
+      - name: Build upstream incidence stage
+        id: build-incidence
+        shell: bash
+        run: bash eth/scripts/build_query_independent_dependencies.sh 9 30
+
+      # A normal stage failure or internal timeout still leaves a reusable
+      # upstream-only checkpoint. The candidate gate remains failed/skipped.
+      - name: Checkpoint upstream incidence stage
+        if: ${{ !cancelled() && !inputs.clean_dependencies && steps.upstream-cache.outputs.cache-hit != 'true' && (steps.build-incidence.outcome == 'success' || steps.build-incidence.outcome == 'failure') }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: instrumentation/lean-env/.lake/build
+          key: query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-checkpoint-${{ hashFiles('eth/proofs/query-independent-targets.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}-incidence
+
+      - name: Build upstream visitor stage
+        id: build-visitor
+        shell: bash
+        run: bash eth/scripts/build_query_independent_dependencies.sh all 35
+
+      # A normal stage failure or internal timeout still leaves a reusable
+      # upstream-only checkpoint. The candidate gate remains failed/skipped.
+      - name: Checkpoint upstream visitor stage
+        if: ${{ !cancelled() && !inputs.clean_dependencies && steps.upstream-cache.outputs.cache-hit != 'true' && (steps.build-visitor.outcome == 'success' || steps.build-visitor.outcome == 'failure') && steps.build-visitor.outcome == 'failure' }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: instrumentation/lean-env/.lake/build
+          key: query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-checkpoint-${{ hashFiles('eth/proofs/query-independent-targets.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}-visitor
+
+      # Only a successful complete Lake build may publish the exact closure key.
+      # Candidate proofs are never written into this dependency cache.
+      - name: Save complete pinned upstream closure
+        if: ${{ !inputs.clean_dependencies && steps.upstream-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: instrumentation/lean-env/.lake/build
+          key: query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-complete-${{ hashFiles('eth/proofs/query-independent-targets.txt') }}
+
+      - name: Record dependency preparation receipt
+        run: echo 'QUERY_UPSTREAM_DEPENDENCIES=BUILT' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check pinned candidate blobs
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          manifest = json.loads(Path("eth/proofs/query-independent-qualification.json").read_text())
+          for candidate in manifest["candidates"]:
+              path = f"eth/proofs/{candidate['module']}.lean"
+              blob = subprocess.check_output(["git", "hash-object", path], text=True).strip()
+              assert blob == candidate["git_blob"], (path, blob, candidate["git_blob"])
+              print(f"PR #{candidate['pr']} {candidate['head']} {blob}")
+          PY
+
+      - name: Check each independent candidate and record its own result
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PROOF_DIR="$GITHUB_WORKSPACE/eth/proofs" PROOF_OUT="$(mktemp -d)"
+          trap 'rm -rf "$PROOF_OUT"' EXIT
+          cd instrumentation/lean-env
+          lake env bash -uo pipefail -c '
+            export LEAN_PATH="$PROOF_OUT:$LEAN_PATH"
+            cd "$PROOF_DIR" || exit 1
+            result=0
+            check() {
+              local mod="$1"
+              if grep -nE "\\b(sorry|admit)\\b" "$mod.lean"; then return 1; fi
+              lean -o "$PROOF_OUT/$mod.olean" "$mod.lean" 2>&1 | tee "$PROOF_OUT/$mod.log" || return 1
+              if grep -q sorryAx "$PROOF_OUT/$mod.log"; then return 1; fi
+            }
+            report() {
+              printf "%s=%s\n" "$1" "$2" >> "$GITHUB_STEP_SUMMARY"
+              printf "%s=%s\n" "$1" "$2"
+            }
+            if check QueryStreamConstructivePreparation; then p0=0; else p0=1; result=1; fi
+            if check QueryStreamConstructiveHash; then p1=0; else p1=1; result=1; fi
+            if check QueryStreamConstructiveDFS; then p2=0; else p2=1; result=1; fi
+            if [[ "$p0" == 0 ]] && check QueryStreamFrontendAdmission; then report PR_501 KERNEL_CHECKED; else report PR_501 NOT_QUALIFIED; result=1; fi
+            if [[ "$p1" == 0 ]] && check QueryStreamHashIntegration; then report PR_502 KERNEL_CHECKED; else report PR_502 NOT_QUALIFIED; result=1; fi
+            if [[ "$p2" == 0 ]] && check QueryStreamOuterTotality; then report PR_503 KERNEL_CHECKED; else report PR_503 NOT_QUALIFIED; result=1; fi
+            if check QueryStreamCodeSearch; then report PR_504 KERNEL_CHECKED; else report PR_504 NOT_QUALIFIED; result=1; fi
+            if check QueryStreamHighScheduling; then report PR_505 KERNEL_CHECKED; else report PR_505 NOT_QUALIFIED; result=1; fi
+            exit "$result"
+          '

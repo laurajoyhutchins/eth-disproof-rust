@@ -35,7 +35,7 @@ def checkedQueryRun {n : ℕ} (source : ExecQuantitativeSparsify.Formula n)
             cases mark with
             | none => simp [q, queryRun] at hi
             | some j =>
-              have hj : j = i := by simpa [q, queryRun] using hi
+              have hj : j = i := Option.some.inj (by simpa [q, queryRun] using hi)
               subst i
               rfl
           · exact queryRun_clauseCount source rows mark⟩

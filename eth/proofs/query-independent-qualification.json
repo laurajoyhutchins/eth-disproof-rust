@@ -8,9 +8,9 @@
   "candidates": [
     {
       "pr": 501,
-      "head": "5a8cdb53b0cd8f2e6ec2dbd37b09b1071d6da532",
+      "head": "0e75fad9177d7021148e51c5b468872cef9ecc6f",
       "module": "QueryStreamFrontendAdmission",
-      "git_blob": "316ae7ebf89a922e5adb114c5ba89b6e0ec528e8"
+      "git_blob": "fb203d68ddf5bb208cec206e1d6b6d344795c8a9"
     },
     {
       "pr": 502,
@@ -26,9 +26,9 @@
     },
     {
       "pr": 504,
-      "head": "bcc6989d52104b9c374174a553e579c677b05df9",
+      "head": "ed5ace292e3ee9b25b3cc1a7b862ffb092d0e834",
       "module": "QueryStreamCodeSearch",
-      "git_blob": "14e42db0f98aee7b1619de55affa6286ff6603b4"
+      "git_blob": "de4278808382063dd1a1f3a011ebfc31c897bf3a"
     },
     {
       "pr": 505,

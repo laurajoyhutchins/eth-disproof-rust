@@ -56,9 +56,11 @@ theorem decodeExact_flat {B d : Nat} (x : Code d B) :
     · change decodeExact B d ((flat x).drop B) _ j = x j.succ
       have he : (flat x).drop B = flat (fun k : Fin d => x k.succ) := by
         rw [flat_succ, List.drop_append_of_le_length (by rw [(x 0).property]; exact Nat.le_refl _)]
-        have hz : (x 0).val.drop B = [] := (congrArg (fun n => List.drop n (x 0).val) (x 0).property.symm).trans List.drop_length
+        have hz : (x 0).val.drop B = [] :=
+          (congrArg (fun n => List.drop n (x 0).val) (x 0).property.symm).trans List.drop_length
         rw [hz, List.nil_append]
-      have hr : decodeExact B d ((flat x).drop B) (by rw [he, flat_length]) = (fun k : Fin d => x k.succ) := by
+      have hr : decodeExact B d ((flat x).drop B) (by rw [he, flat_length]) =
+          (fun k : Fin d => x k.succ) := by
         have aux (ys zs : List Bool) (hy : ys.length = d*B) (hz : zs.length = d*B) (eq : ys = zs) :
             decodeExact B d ys hy = decodeExact B d zs hz := by subst zs; rfl
         exact (aux _ _ _ _ he).trans (ih _)

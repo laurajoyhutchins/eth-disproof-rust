@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "base": "aa074451ae4d03e2874c6856045f0c2ef9268b87",
+  "base": "e57938e95ffc40df279d5c0178c7607efc66dc90",
   "source_pins": {
     "openai_math": "4eaee87548250b2682affda7d05d947c05554bae",
     "mathlib": "d13f23b723b8a846827a245b89c10fc7d3f11612"

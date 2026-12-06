@@ -8,6 +8,7 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLog.LayoutSourceRowsProgramSourceMea
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorEvaluationSpace
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.LeafProgramFactorSpec
 import OAI.Algorithms.SubexponentialSAT.SqrtLog.PerturbationAssemblySourceStored
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.FactorTableDenotation
 
 /-!
 # Constructive coded arithmetic for the QueryStream leaf
@@ -1119,5 +1120,109 @@ theorem pairedCoefficientRows_incidence {r Q n d : ℕ} (q : LeafProgram.Factor.
 #print axioms pairedCoefficientRows_incidence
 
 end SourceCorrespondence
+
+
+section SpecializedSourceCorrespondence
+
+open SqrtLog LayoutProgram MomentsProgram TruncatedRingProgram
+open SqrtLog.LeafProgram
+
+/-- Specialization after equal-dimension transport preserves the entire
+    canonical jet, not just its bounded dense readout. -/
+theorem specializeIncidence_transport_raw (t : ℕ)
+    (M : SubexpPreparedQuartic.Modulus 3 t)
+    (cache : SqrtLog.RingProgram.ScalarCache 3 t)
+    {m n d : ℕ} [CommRing R] (scalar : ZMod (3^t) →+* R) (basis : Fin d → R)
+    (u J : ℕ) (mask : List Bool) (h : m = n) (source : FactorRaw 3 t m d)
+    (jet : Squarefree.Jet (Fin n) R)
+    (hs : PerturbationAssembly.castJet h
+      (rawDenote (SqrtLog.RingProgram.denote
+        (SqrtLog.RingProgram.scalarRing 3 t M cache) scalar basis) source) =
+        Squarefree.canonical u J jet) :
+    rawDenote (SqrtLog.RingProgram.denote
+      (SqrtLog.RingProgram.scalarRing 3 t M cache) scalar basis)
+      (reindexFactorRaw h (specializeIncidence 3 t M cache
+        (cast (congrArg (fun k => Finset (Fin k)) h.symm)
+          (Squarefree.decodeMask n mask)) source)) =
+      FactorTableDenotation.specializedJet u J mask jet := by
+  cases h
+  change rawDenote _ source = Squarefree.canonical u J jet at hs
+  change rawDenote _ (Normalize.run 3 t M cache
+    (HeadEvaluation.specializeEntries (Squarefree.decodeMask m mask) source) []) = _
+  rw [FactorTableDenotation.normalized_specialization_raw, hs]
+  have hh := QueryJetSemantics.jetScalar_eval_canonical (W := Fin m) u J
+    (fun v => decide (v ∈ Squarefree.decodeMask m mask)) jet
+  have hf : Squarefree.boolValue (R := R)
+      (fun v => decide (v ∈ Squarefree.decodeMask m mask)) =
+      (fun v => if v ∈ Squarefree.decodeMask m mask then (1 : R) else 0) := by
+    funext v
+    simp [Squarefree.boolValue]
+  simpa only [FactorTableDenotation.specializedJet, hf] using hh
+
+/-- State coordinates here are the original assignment, high-mask and
+    high-value words. These hypotheses identify the supplied Boolean
+    assignment with the source state; they are not a numerical oracle. -/
+theorem sourceIncidenceRun_raw {r Q n d : ℕ} (q : Factor.Spec r Q n d)
+    (H : Finset (Fin n)) (x : Fin n → Bool) (f : ℕ) (j : Fin n)
+    (s : Fin 768 → List Bool) (mask : List Bool)
+    (hmask : (s 702).getD j.val false = decide (j ∈ H))
+    (hhigh : (s 703).getD j.val false = x j)
+    (hbits : ∀ v : Fin n, (s 145).getD v.val false = x v) :
+    rawDenote q.p.ops.decode
+      (sourceIncidenceRun q H (Squarefree.decodeMask n mask) x f j) =
+      FactorTableDenotation.specializedJet q.u q.J mask
+        (Factor.factorJet q.p q.ps q.packing n f j.val q.theta s) := by
+  by_cases hj : j ∈ H
+  · simp only [sourceIncidenceRun, if_pos hj]
+    unfold highIncidenceRun
+    rw [FactorTableDenotation.rawDenote_constant]
+    have hc : q.p.ops.decode
+        (if x j then
+          (SqrtLog.RingProgram.modelProgram q.p.t q.p.model q.p.modulus q.p.cache).oneRun.1
+        else
+          (SqrtLog.RingProgram.modelProgram q.p.t q.p.model q.p.modulus q.p.cache).zeroRun.1)
+        = if x j then 1 else 0 := by
+      change q.p.ops.decode (if x j then q.p.ops.oneRun.1 else q.p.ops.zeroRun.1) = _
+      cases x j <;> simp [q.p.ops.one_correct, q.p.ops.zero_correct]
+    rw [hc]
+    simp only [Factor.factorJet, Factor.choiceStore, PerturbationAssembly.sourceIncidenceJet,
+      show (546 : Fin 768) ≠ 574 by decide, show (575 : Fin 768) ≠ 546 by decide,
+      show (574 : Fin 768) ≠ 546 by decide, show (575 : Fin 768) ≠ 574 by decide,
+      if_false, if_true, hmask, hj, decide_true, hhigh,
+      FactorTableDenotation.specializedJet_atom_origin]
+  · let rows := pairedCoefficientRows q.p q.ps q.packing n f j.val x
+    let h := pairedCoefficientRows_length q f j.val x
+    let source := QueryProducerSpace.emittedSource q.p.t q.p.model q.p.modulus q.p.cache
+      q.J (q.p.R+1) q.theta rows
+    have hs := pairedCoefficientRows_incidence q f j.val x
+    let jet := Moments.incidenceJet
+      (PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n f j.val)
+      (q.p.ops.decode q.theta)
+      (∑ v : Fin n,
+        (PerturbationAssembly.fixedSourceRow q.p q.ps q.packing n f j.val v).eval
+          (q.p.ops.decode q.theta) * (if x v then 1 else 0))
+    have he : PerturbationAssembly.castJet h (rawDenote q.p.ops.decode source) =
+        Squarefree.canonical q.u q.J jet := hs
+    have hr := specializeIncidence_transport_raw q.p.t q.p.modulus q.p.cache
+      (LiftRing.of (q.p.model.F q.p.t)) (RingBasis.basis (q.p.model.F q.p.t))
+      q.u q.J mask h source jet he
+    have hv : Factor.factorJet q.p q.ps q.packing n f j.val q.theta s = jet := by
+      simp only [Factor.factorJet, Factor.choiceStore, PerturbationAssembly.sourceIncidenceJet,
+        show (574 : Fin 768) ≠ 546 by decide, if_false, if_true, hmask, hj,
+        decide_false, Bool.false_eq_true]
+      simp only [jet, hbits]
+    rw [hv]
+    change rawDenote q.p.ops.decode
+      (reindexFactorRaw h (specializeIncidence 3 q.p.t q.p.modulus q.p.cache
+        (cast (congrArg (fun k => Finset (Fin k)) h.symm)
+          (Squarefree.decodeMask n mask)) source)) =
+      FactorTableDenotation.specializedJet q.u q.J mask jet at hr
+    simp only [sourceIncidenceRun, if_neg hj, lowIncidenceRun]
+    exact hr
+
+#print axioms specializeIncidence_transport_raw
+#print axioms sourceIncidenceRun_raw
+
+end SpecializedSourceCorrespondence
 
 end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamConstructiveLeaf

@@ -35,3 +35,62 @@ At one prepared node, bound traversal by P(f,J) times [O(r*T*4^hmax*K) + T*L + p
 4. Reuse original fixed-k asymptotic inequalities, establish finite implementation cost refinement (bit widths, operations and compiled representation), then compose on the same terminating run. Keep correctness, totality, time and space gates distinct.
 
 Priority order: cursor refactors and exact per-stage counters; node table and immutable source preparation; parameter-bound composition; compiled retained-space and bit-cost qualification. No active proof or workflow modified by this audit.
+
+
+## Exact-revision proof-obligation ledger (2026-12-06, iteration after #513)
+
+Historical audit above is preserved. Main after independently qualified merges:
+`22f69a83158558c1ce6b9fa05cf7537ac50ea671`. All earlier candidate
+dependencies were pinned to `aa074451ae4d03e2874c6856045f0c2ef9268b87`,
+OpenAI mathematical source `4eaee87548250b2682affda7d05d947c05554bae`,
+Mathlib `d13f23b723b8a846827a245b89c10fc7d3f11612`, Lean 4.34.1.
+
+Run [47693640298](https://github.com/laurajoyhutchins/eth-disproof-rust/actions/runs/47693640298)
+checked the exact five manifest blobs after restoring and revalidating cached
+upstream dependencies. It reported three KERNEL_CHECKED and two NOT_QUALIFIED.
+The three passed modules were merged individually, not the aggregate branch.
+
+| Obligation | Candidate revision / evidence | State and remaining premise |
+|---|---|---|
+| Initial rows and marked score collection | #502 `90804706b683798cf7d285b72e0c865e143518e8`, merge `b5ee167c78666d13652d329fd75159763765f0e7` | Kernel checked and merged; good-code input and exact marked callback still required |
+| Outer automatic DFS and counting | #503 `39b4a6591fe7705e51ab0a752af490313badc1e3`, merge `c4f4dfc1673ea86f7d8d19d3188e10bb246e0cd7` | Kernel checked and merged; terminal callback completeness and admissible M still required |
+| High-rank scheduling | #505 `1c13729529e5c32c057cef00cc273fc412fd8f20`, merge `22f69a83158558c1ce6b9fa05cf7537ac50ea671` | Kernel checked and merged; residual callback equality still required |
+| Frontend admission | #501 `0e75fad9177d7021148e51c5b468872cef9ecc6f` | Candidate repair to reduce let before split; successful admission preservation is not all-input admission completeness |
+| Finite code search | #504 `ed5ace292e3ee9b25b3cc1a7b862ffb092d0e834` | Candidate repair replaces dependent match with explicit final candidate check; charge this check; resource and tail-cursor proof still open |
+| Signed contraction | #500 `c1305913aa3964c913d972736984030bc1478fef` | Candidate typed composition repair for previous whnf timeout at line 56; no heartbeat increase |
+| Traversal and streaming | #508, #509, #512 | Pending independent qualification, substitution in actual numerical path and lifetime bounds |
+| Coefficient arithmetic | #513 `27f8cef2628928e8f7d6a1956eb98e5e7fef29c4` | Exact triangular scalar-call count proof candidates; original receipt projection, internal bit costs and integration pending |
+| Cache construction and access | #511, #514 `5a5eddc8c81cfad24cf5b24aea4a44c29619b6e1` | Candidate lookup comparison and hit/miss receipts; producer, key comparison, construction, lifetime and allocation bounds pending |
+| Node evaluation | #510, #515 `5fd3e9a2638d8b9cbec6da2a5c686361441e5547` | Candidate stored-jet receipt aggregation; evaluator receipt soundness, refusal handling, recovery cost and physical invocation counts pending |
+| Uniform time and space | #507 audit | Open; prove complete executable parameter schedule and actual bit widths, traversal cardinalities, preparation and allocation costs |
+| Native refinement | Existing compiler/runtime stack | Open; qualify actual IR, Rust representation and arbitrary-precision operations, including resource model |
+| Combined theorem / ETH consequence | No final declaration | Open; same executable must have unconditional correctness, totality, cost and refinement |
+
+The admitted theorem axiom printouts used only standard Lean foundational
+axioms (propext, Classical.choice, Quot.sound). No new proof of absence of
+noncomputable executable transitive dependencies is claimed.
+
+Qualification-only PR #506 revision `57c09f9e47a8406c154e5f13f36b34000267e16f`
+repins #501/#504. Run 47703104123 was in progress at this iteration.
+Signed revision run 47703143418 was in progress.
+Qualification-only PR #516 revision `580333177e6a918ef267d71d06f8295bd87582df`
+pins eight cost candidates (#508–515) and four local source dependency blobs.
+Run 47703578844 was in progress. These are not pass receipts.
+
+### Explicit complexity gates
+
+For f free coordinates and retained precision J, the original bounded pair
+family has P(f,J) = sum_{j=0}^{min(f,J-1)} 2^j binom(f,j) for J > 0,
+and P(f,J) = 0 for J = 0. For J > f this is 3^f. A uniform
+subexponential result requires a proof that the actual selected schedule
+controls pair cardinality along with the other factors; scalar multiplication
+metering cannot establish this. The exact fixed-width upstream cost
+inequalities must be connected to constructive parameter and leaf admission.
+The arbitrary-width CNF domain requires an independent width/encoding or
+sparsification argument: a fixed-k theorem alone is insufficient for a
+uniform all-CNF bound in the original variable count.
+
+The local container had neither Lean nor Lake and could not reach GitHub.
+This iteration used exact-source GitHub checks and retained upstream cache
+receipts; it did not perform a fresh independent upstream build or a native
+bit-cost benchmark.

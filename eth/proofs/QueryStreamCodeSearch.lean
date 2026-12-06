@@ -95,6 +95,7 @@ theorem cursor_eq_firstRun (ok : ℕ → Bool) (N : ℕ) :
   | zero => rfl
   | succ N ih =>
     rw [QueryStreamFiniteCursor.run_succ, ih, firstRun]
+    rfl
 
 /-- Count predicate calls, including the final explicit candidate check.
     The original decoder, order and acceptance predicate are unchanged. -/

@@ -26,15 +26,15 @@
     },
     {
       "pr": 517,
-      "head": "ef3d924430a23e8e1295e3e4569e1b82554ef59f",
+      "head": "45e5853d491c231b641dcfc30f136f92fb17f6fa",
       "module": "QueryStreamFiniteCursor",
       "git_blob": "313826084eeae27329f5b09b15ee09ae1e70e5f3"
     },
     {
       "pr": 517,
-      "head": "ef3d924430a23e8e1295e3e4569e1b82554ef59f",
+      "head": "45e5853d491c231b641dcfc30f136f92fb17f6fa",
       "module": "QueryStreamCodeSearch",
-      "git_blob": "4b4b5160973774fcd2105a9b960eb737196e0880"
+      "git_blob": "6402dce68bfdcff2e821c8248fb47a1d26f942cd"
     },
     {
       "pr": 518,

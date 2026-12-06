@@ -6,6 +6,12 @@ on:
       - 'eth/proofs/QueryStreamConstructivePairs.lean'
       - 'eth/proofs/QueryStreamConstructiveSignatures.lean'
       - 'eth/proofs/QueryStreamConstructiveLeaf.lean'
+      - 'eth/proofs/QueryStreamConstructiveRing.lean'
+      - 'eth/proofs/QueryStreamConstructivePacking.lean'
+      - 'eth/proofs/QueryStreamPreparedSource.lean'
+      - 'eth/proofs/QueryStreamRuntimeFactor.lean'
+      - 'eth/proofs/QueryStreamRuntimeGeometry.lean'
+      - 'eth/scripts/build_query_dependencies.sh'
       - '.github/workflows/query-constructive-pairs.yml'
       - 'instrumentation/lean-env/lean-toolchain'
       - 'instrumentation/lean-env/lakefile.lean'
@@ -28,9 +34,8 @@ concurrency:
 jobs:
   constructive-pairs:
     runs-on: ubuntu-24.04
-    # The expanded pinned visitor closure exceeded 45 minutes on a cold cache.
-    # Preserve bounded two-job builds rather than risk runner memory exhaustion.
-    timeout-minutes: 90
+    # Leave room for bounded build stages and cache uploads before the job deadline.
+    timeout-minutes: 120
     env:
       ORIGINAL_SOURCE_SHA: 4eaee87548250b2682affda7d05d947c05554bae
       ORIGINAL_MATHLIB_SHA: d13f23b723b8a846827a245b89c10fc7d3f11612
@@ -92,64 +97,99 @@ jobs:
               )
           PY
 
-      - name: Restore pinned upstream build only
+      - name: Restore compatible upstream dependencies
         id: upstream-cache
         if: ${{ !inputs.clean_dependencies }}
         uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: instrumentation/lean-env/.lake/build
-          key: query-upstream-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json', 'eth/proofs/query-upstream-targets.txt') }}
-          # Previously qualified pinned closure; Lake revalidates before use.
+          key: query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-complete-${{ hashFiles('eth/proofs/query-upstream-targets.txt') }}
           restore-keys: |
-            query-upstream-v1-Linux-X64-ubuntu24-4eaee87548250b2682affda7d05d947c05554bae-9ddd24aa150101fd273458a8b45e0c45d4101edb86769c58dcf0d841d985dc00
+            query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-checkpoint-${{ hashFiles('eth/proofs/query-upstream-targets.txt') }}-
+            query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-complete-
+            query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-checkpoint-
 
-      - name: Build pinned upstream dependency closure
+      - name: Initialize clean dependency build
+        if: ${{ inputs.clean_dependencies }}
+        run: rm -rf instrumentation/lean-env/.lake/build
+
+      - name: Build upstream core stage
+        id: build-core
         shell: bash
-        run: |
-          set -euo pipefail
-          cd instrumentation/lean-env
-          if [[ "${{ inputs.clean_dependencies }}" == true ]]; then
-            rm -rf .lake/build
-          fi
-          start=$SECONDS
-          mapfile -t targets < "$GITHUB_WORKSPACE/eth/proofs/query-upstream-targets.txt"
-          lake -K maxJobs=2 build "${targets[@]}"
-          echo "QUERY_UPSTREAM_BUILD_SECONDS=$((SECONDS-start))" >> "$GITHUB_STEP_SUMMARY"
-          du -sh .lake/build
-          echo 'QUERY_UPSTREAM_DEPENDENCIES=BUILT' >> "$GITHUB_STEP_SUMMARY"
+        run: bash eth/scripts/build_query_dependencies.sh 4 30
 
-      # Save BEFORE checking any project proof. No candidate proof objects
-      # enter the dependency cache, even on a failed candidate proof run.
-      - name: Save pinned upstream build only
-        if: ${{ !inputs.clean_dependencies && steps.upstream-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      # A normal stage failure or internal timeout still leaves a reusable
+      # upstream-only checkpoint. The candidate gate remains failed/skipped.
+      - name: Checkpoint upstream core stage
+        if: ${{ !cancelled() && !inputs.clean_dependencies && steps.upstream-cache.outputs.cache-hit != 'true' && (steps.build-core.outcome == 'success' || steps.build-core.outcome == 'failure') }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
         with:
           path: instrumentation/lean-env/.lake/build
-          key: ${{ steps.upstream-cache.outputs.cache-primary-key }}
+          key: query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-checkpoint-${{ hashFiles('eth/proofs/query-upstream-targets.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}-core
 
-      - name: Verify source and kernel-check the constructive pair results
+      - name: Build upstream incidence stage
+        id: build-incidence
+        shell: bash
+        run: bash eth/scripts/build_query_dependencies.sh 11 30
+
+      # A normal stage failure or internal timeout still leaves a reusable
+      # upstream-only checkpoint. The candidate gate remains failed/skipped.
+      - name: Checkpoint upstream incidence stage
+        if: ${{ !cancelled() && !inputs.clean_dependencies && steps.upstream-cache.outputs.cache-hit != 'true' && (steps.build-incidence.outcome == 'success' || steps.build-incidence.outcome == 'failure') }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: instrumentation/lean-env/.lake/build
+          key: query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-checkpoint-${{ hashFiles('eth/proofs/query-upstream-targets.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}-incidence
+
+      - name: Build upstream visitor stage
+        id: build-visitor
+        shell: bash
+        run: bash eth/scripts/build_query_dependencies.sh all 35
+
+      # A normal stage failure or internal timeout still leaves a reusable
+      # upstream-only checkpoint. The candidate gate remains failed/skipped.
+      - name: Checkpoint upstream visitor stage
+        if: ${{ !cancelled() && !inputs.clean_dependencies && steps.upstream-cache.outputs.cache-hit != 'true' && (steps.build-visitor.outcome == 'success' || steps.build-visitor.outcome == 'failure') && steps.build-visitor.outcome == 'failure' }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: instrumentation/lean-env/.lake/build
+          key: query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-checkpoint-${{ hashFiles('eth/proofs/query-upstream-targets.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}-visitor
+
+      # Only a successful complete Lake build may publish the exact closure key.
+      # Candidate proofs are never written into this dependency cache.
+      - name: Save complete pinned upstream closure
+        if: ${{ !inputs.clean_dependencies && steps.upstream-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: instrumentation/lean-env/.lake/build
+          key: query-upstream-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ORIGINAL_SOURCE_SHA }}-${{ hashFiles('instrumentation/lean-env/lean-toolchain', 'instrumentation/lean-env/lakefile.lean', 'instrumentation/lean-env/lake-manifest.json') }}-complete-${{ hashFiles('eth/proofs/query-upstream-targets.txt') }}
+
+      - name: Record dependency preparation receipt
+        run: echo 'QUERY_UPSTREAM_DEPENDENCIES=BUILT' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify and kernel-check runtime source preparation
         shell: bash
         run: |
           set -euo pipefail
-          if grep -nE '\b(sorry|admit)\b' eth/proofs/QueryStreamConstructivePairs.lean eth/proofs/QueryStreamConstructiveSignatures.lean eth/proofs/QueryStreamConstructiveLeaf.lean; then
-            echo 'No admitted proofs allowed' >&2
-            exit 1
-          fi
+          modules=(QueryStreamConstructivePairs QueryStreamConstructiveSignatures QueryStreamConstructiveLeaf QueryStreamConstructiveRing QueryStreamConstructivePacking QueryStreamPreparedSource QueryStreamRuntimeFactor QueryStreamRuntimeGeometry)
+          export PROOF_DIR="$GITHUB_WORKSPACE/eth/proofs" PROOF_OUT="$(mktemp -d)"
+          trap 'rm -rf "$PROOF_OUT"' EXIT
+          for mod in "${modules[@]}"; do
+            if grep -nE '\b(sorry|admit)\b' "$PROOF_DIR/$mod.lean"; then
+              echo 'No admitted proofs allowed' >&2
+              exit 1
+            fi
+          done
+          cd instrumentation/lean-env
           start=$SECONDS
-          (
-            cd instrumentation/lean-env
-            lake env lean "$GITHUB_WORKSPACE/eth/proofs/QueryStreamConstructivePairs.lean"
-            lake env lean "$GITHUB_WORKSPACE/eth/proofs/QueryStreamConstructiveSignatures.lean"
-            lake env lean "$GITHUB_WORKSPACE/eth/proofs/QueryStreamConstructiveLeaf.lean"
-          )
+          lake env bash -euo pipefail -c '
+            export LEAN_PATH="$PROOF_OUT:$LEAN_PATH"
+            cd "$PROOF_DIR"
+            for mod in QueryStreamConstructivePairs QueryStreamConstructiveSignatures QueryStreamConstructiveLeaf QueryStreamConstructiveRing QueryStreamConstructivePacking QueryStreamPreparedSource QueryStreamRuntimeFactor QueryStreamRuntimeGeometry; do
+              lean -o "$PROOF_OUT/$mod.olean" "$mod.lean" 2>&1 | tee "$PROOF_OUT/$mod.log"
+              if grep -q sorryAx "$PROOF_OUT/$mod.log"; then exit 1; fi
+            done
+          '
           echo "QUERY_CANDIDATE_KERNEL_CHECK_SECONDS=$((SECONDS-start))" >> "$GITHUB_STEP_SUMMARY"
-          echo 'QUERY_SOURCE_ORDERED_PAIR_CONTRACTION=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
-          echo 'QUERY_SELECTED_SOURCE_PRODUCT=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
-          echo 'QUERY_PACKED_SOURCE_ROWS=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
-          echo 'QUERY_POLYNOMIAL_INCIDENCE=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
-          echo 'QUERY_SPECIALIZED_FACTOR_ARITHMETIC=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
-          echo 'QUERY_NORMALIZED_HEAD_DICTIONARY=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
-          echo 'QUERY_CODED_DENSE_LEAF_ARITHMETIC=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
-          echo 'QUERY_ATTAINED_SIGNATURE_SUBTREE=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
-          echo 'QUERY_FULL_SUPPORT_PAIR_VISITS=EXACTLY_3_POW_N' >> "$GITHUB_STEP_SUMMARY"
+          echo 'QUERY_RUNTIME_SOURCE_PREPARATION=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"
           echo 'QUERY_WHOLE_PROGRAM_CORRECTNESS=NOT_CLAIMED' >> "$GITHUB_STEP_SUMMARY"

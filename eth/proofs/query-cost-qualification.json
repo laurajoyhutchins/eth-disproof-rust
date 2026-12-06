@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "base": "aa074451ae4d03e2874c6856045f0c2ef9268b87",
+  "qualification_branch_base": "22f69a83158558c1ce6b9fa05cf7537ac50ea671",
+  "source_pins": {
+    "openai_math": "4eaee87548250b2682affda7d05d947c05554bae",
+    "mathlib": "d13f23b723b8a846827a245b89c10fc7d3f11612"
+  },
+  "dependencies": [
+    {
+      "module": "QueryStreamConstructiveHash",
+      "git_blob": "8c1475c5958fd8bb63cf7b4246df22f4a66f53c2"
+    },
+    {
+      "module": "QueryStreamConstructiveLeaf",
+      "git_blob": "e29755a00ef470edde3fa8a0cf564fc4743247c1"
+    },
+    {
+      "module": "QueryStreamConstructiveSignatures",
+      "git_blob": "812069a81774a000ffe89c3a775bd439e02d92d0"
+    },
+    {
+      "module": "QueryStreamConstructiveRecovery",
+      "git_blob": "d6b2522538bfb20cb3bc9a7ef113a2a8fc604419"
+    }
+  ],
+  "candidates": [
+    {
+      "pr": 508,
+      "head": "d940d3995005acca5c32de07366d4e1af46d002b",
+      "module": "QueryStreamStreamingCursors",
+      "git_blob": "9920492c996e2b9c23ebd1381648a884dd911989"
+    },
+    {
+      "pr": 509,
+      "head": "3af1a8a123bb9e971f9d53b2a61ea1ea2d2d08ab",
+      "module": "QueryStreamStreamingTuples",
+      "git_blob": "3fb1a5be80a3e3f169e5976d4a792c449656a5a8"
+    },
+    {
+      "pr": 510,
+      "head": "4f8c668c8b9807a06fe0215c452b3b115508169b",
+      "module": "QueryStreamStoredJets",
+      "git_blob": "596a0858e2b7ac97ec590dfe0d557c484284035f"
+    },
+    {
+      "pr": 511,
+      "head": "3399698e985d8507444dd5378c9a541fa4c48a19",
+      "module": "QueryStreamPreparedNode",
+      "git_blob": "913ff506c45d139cfac6f8e04c47a837cd770b57"
+    },
+    {
+      "pr": 512,
+      "head": "f5a2541bd9573338a8bb1f8108631af5cf703d2b",
+      "module": "QueryStreamMeteredTraversal",
+      "git_blob": "0dbb633367c0e1599ade6a4bca4a57b741d6453e"
+    },
+    {
+      "pr": 513,
+      "head": "27f8cef2628928e8f7d6a1956eb98e5e7fef29c4",
+      "module": "QueryStreamMeteredArithmetic",
+      "git_blob": "a40268d500378fda1422e77f9caca832ae3b689b"
+    },
+    {
+      "pr": 514,
+      "head": "5a5eddc8c81cfad24cf5b24aea4a44c29619b6e1",
+      "module": "QueryStreamMeteredCache",
+      "git_blob": "e68ade513a1976ddf634678091d095095ab5f7d0"
+    },
+    {
+      "pr": 515,
+      "head": "5fd3e9a2638d8b9cbec6da2a5c686361441e5547",
+      "module": "QueryStreamMeteredNodes",
+      "git_blob": "782ca0b6e50dc5975d0715488a8b8b17f2511276"
+    }
+  ],
+  "qualification_only": true
+}

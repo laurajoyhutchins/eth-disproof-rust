@@ -62,7 +62,11 @@ theorem producedPairRun_correct (s : ProducedSource) {d : ℕ}
     (fun a b => (ops.addRun a b).1) leaf) = _
   refine hsum.trans ?_
   unfold QueryPairEvaluation.pairValue SignatureTupleRun.tupleTotal
-  exact Finset.sum_congr rfl (fun ancestors _ => hleaf ancestors)
+  apply Finset.sum_congr
+  · ext ancestors
+    simp only [Finset.mem_univ]
+  · intro ancestors _
+    exact hleaf ancestors
 
 /-- All actual free-coordinate support pairs, with the original sign, share
     the same full-array accumulator. No scalar coefficient traversal is repeated. -/

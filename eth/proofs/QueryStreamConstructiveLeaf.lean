@@ -1782,15 +1782,19 @@ theorem orderedLeafRun_correct {r Q n d : ℕ} (q : Factor.Spec r Q n d)
           (fun k => orderedHeadEnumeration H _ k (js k) (hb k) (hn k) (hs k) (rep k))
           (ids g)) := by
   unfold orderedLeafRun
-  rw [dictionaryLeafRun_correct q.p.ops _
-    (fun g => (sourceHeadRun_good q H U (A g) (rep g)
-      (orderedSupport (js g) (hb g) E)
-      (orderedCandidateRun H high (head node) js rep g) (ids g)).nodup)]
-  congr 1
-  apply Finset.prod_congr rfl
-  intro g _
-  exact orderedHeadRun_correct q node H E U high owner head js hb hn hs A hA rep g
-    (ids g) hzero
+  calc
+    _ = Dense.readout (∏ g : Fin r, rawValue q.u q.J q.p.ops.decode
+        (orderedHeadRun q H E U high (head node) js hb A rep g (ids g))) :=
+      dictionaryLeafRun_correct q.p.ops _
+        (fun g => (sourceHeadRun_good q H U (A g) (rep g)
+          (orderedSupport (js g) (hb g) E)
+          (orderedCandidateRun H high (head node) js rep g) (ids g)).nodup)
+    _ = _ := by
+      congr 1
+      apply Finset.prod_congr rfl
+      intro g _
+      exact orderedHeadRun_correct q node H E U high owner head js hb hn hs A hA rep g
+        (ids g) hzero
 
 #print axioms orderedHeadRun_correct
 #print axioms orderedLeafRun_correct

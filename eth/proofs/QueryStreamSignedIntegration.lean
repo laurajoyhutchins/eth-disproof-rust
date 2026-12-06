@@ -44,32 +44,25 @@ theorem producedPairRun_correct (s : ProducedSource) {d : ℕ}
     decodeArray q.p.ops.decode (producedPairRun s q H high owner head facts E U) =
       QueryPairEvaluation.pairValue s q H high owner head facts E U := by
   let ops := representedTrunc q.p.ops q.J
-  unfold producedPairRun
-  calc
-    _ = ∑ ancestors : Prefix (Representatives s.key) s.input.r,
-        decodeArray q.p.ops.decode (producedLeafRun s q H
-          (E.image (fun i => (HighIncidenceProgram.freeOrder H i).val))
-          (U.image (fun i => (HighIncidenceProgram.freeOrder H i).val))
-          high owner head facts (fun g => (ancestors g).val)).1 :=
-      codedTupleRun_decode s.key s.input.r ops.zeroRun.1
-        (fun a b => (ops.addRun a b).1) ops.decode ops.zero_correct ops.add_correct _
-    _ = _ := by
-      unfold QueryPairEvaluation.pairValue SignatureTupleRun.tupleTotal
-      let f : Prefix (Representatives s.key) s.input.r → Truncated (q.p.model.O q.p.t) q.J :=
-        fun ancestors => decodeArray q.p.ops.decode (producedLeafRun s q H
-          (E.image (fun i => (HighIncidenceProgram.freeOrder H i).val))
-          (U.image (fun i => (HighIncidenceProgram.freeOrder H i).val))
-          high owner head facts (fun g => (ancestors g).val)).1
-      let g : Prefix (Representatives s.key) s.input.r → Truncated (q.p.model.O q.p.t) q.J :=
-        SignatureTupleRun.emittedValue s q H
-          (E.image (fun i => (HighIncidenceProgram.freeOrder H i).val))
-          (U.image (fun i => (HighIncidenceProgram.freeOrder H i).val))
-          high owner head facts
-      have hfg : f = g := by
-        funext ancestors
-        exact producedLeafRun_correct s q H _ _ high owner head facts hu ancestors
-      change (∑ ancestors, f ancestors) = ∑ ancestors, g ancestors
-      rw [hfg]
+  let E' := E.image (fun i => (HighIncidenceProgram.freeOrder H i).val)
+  let U' := U.image (fun i => (HighIncidenceProgram.freeOrder H i).val)
+  let leaf := fun ancestors : Prefix (Representatives s.key) s.input.r =>
+    (producedLeafRun s q H E' U' high owner head facts
+      (fun g => (ancestors g).val)).1
+  have hleaf (ancestors : Prefix (Representatives s.key) s.input.r) :
+      ops.decode (leaf ancestors) =
+        SignatureTupleRun.emittedValue s q H E' U' high owner head facts ancestors := by
+    change decodeArray q.p.ops.decode (leaf ancestors) = _
+    exact producedLeafRun_correct s q H E' U' high owner head facts hu ancestors
+  have hsum := codedTupleRun_decode s.key s.input.r ops.zeroRun.1
+    (fun a b => (ops.addRun a b).1) ops.decode ops.zero_correct ops.add_correct leaf
+  -- Compose typed equalities rather than asking the elaborator to infer
+  -- the intermediate type of an anonymous calc step over the source record.
+  change ops.decode (codedTupleRun s.key s.input.r ops.zeroRun.1
+    (fun a b => (ops.addRun a b).1) leaf) = _
+  refine hsum.trans ?_
+  unfold QueryPairEvaluation.pairValue SignatureTupleRun.tupleTotal
+  exact Finset.sum_congr rfl (fun ancestors _ => hleaf ancestors)
 
 /-- All actual free-coordinate support pairs, with the original sign, share
     the same full-array accumulator. No scalar coefficient traversal is repeated. -/

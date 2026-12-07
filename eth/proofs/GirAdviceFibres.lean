@@ -120,7 +120,8 @@ theorem left_hint_local (p : Prepared) (h : AdviceSides p) (axis : Nat)
   have he := (h.sides s bs hb axis ha).2.2 t ht
   apply hx t.edge.2 he.1
   have hb' : t.mask[axis]! = false := by
-    cases hbit : t.mask[axis]! <;> simp only [hbit,Bool.not_true,Bool.not_false] at hm ⊢
+    cases hbit : t.mask[axis]! <;>
+      simp only [hbit,Bool.not_true,Bool.not_false] at hm ⊢ <;> contradiction
   rw [he.2,hb']
   rfl
 
@@ -156,12 +157,21 @@ theorem hintVector_split (keys : List Mask) (b : List Slot) (x : Nat → Bool) (
   | cons u keys ih =>
     simp only [hintVector,List.map_cons,List.zipWith_cons_cons]
     congr 1
-    · have h := split_filter_length b (fun t => t.mask[axis]!)
-        (fun t => disjoint u t.mask && x t.edge.2)
-      simp only [Bool.true_and, Bool.and_assoc] 
-      simp only [← Bool.and_assoc] at h
-      omega
-    · exact ih
+    have h := split_filter_length b (fun t => t.mask[axis]!)
+      (fun t => disjoint u t.mask && x t.edge.2)
+    have hl : b.filter (fun t => !t.mask[axis]! && disjoint u t.mask && x t.edge.2) =
+        b.filter (fun t => !t.mask[axis]! && (disjoint u t.mask && x t.edge.2)) := by
+      apply filter_members_congr
+      intro t _
+      exact Bool.and_assoc _ _ _
+    have hr : b.filter (fun t => t.mask[axis]! && disjoint u t.mask && x t.edge.2) =
+        b.filter (fun t => t.mask[axis]! && (disjoint u t.mask && x t.edge.2)) := by
+      apply filter_members_congr
+      intro t _
+      exact Bool.and_assoc _ _ _
+    rw [hl,hr]
+    simp only [Bool.true_and]
+    omega
 
 /-- The genuine partial advice vector in the exact block order. -/
 def splitAdvice (p : Prepared) (axis : Nat) (x : Nat → Bool) : Hints :=
@@ -219,6 +229,7 @@ theorem localChecks_finite_congr (p : Prepared) (h : AdviceSides p)
       · have hx' : FiniteAgree p axis s.labels.1[axis]! x y := hc ▸ hx
         rw [left_hint_local p h axis ha s bs hb x y hx']
       · rw [bne_true hc]
+        rfl
     have hr : (color != s.labels.2[axis]! ||
         List.zipWith (·+·) gamma[j]!
           (hintVector p.keys (s::bs) x (fun t => t.mask[axis]!)) == eta[j]!) =
@@ -229,6 +240,7 @@ theorem localChecks_finite_congr (p : Prepared) (h : AdviceSides p)
       · have hx' : FiniteAgree p axis s.labels.2[axis]! x y := hc ▸ hx
         rw [right_hint_local p h axis ha s bs hb x y hx']
       · rw [bne_true hc]
+        rfl
     rw [hl,hr]
 
 /-- All actual local checks accept the genuine full and partial advice. -/
@@ -287,5 +299,70 @@ theorem localChecks_force_block (p : Prepared) (h : AdviceSides p)
 #print axioms localChecks_finite_congr
 #print axioms genuine_localChecks
 #print axioms localChecks_force_block
+
+
+/-- The public rectangular shape of an unpacked advice vector. -/
+def HintsShape (p : Prepared) (eta : Hints) : Prop :=
+  eta.length = p.blocks.length ∧ ∀ j < eta.length, eta[j]!.length = p.keys.length
+
+private theorem hints_eq_of_entries (a b : Hints) (hl : a.length = b.length)
+    (h : ∀ j < a.length, a[j]! = b[j]!) : a = b := by
+  apply List.ext_getElem hl
+  intro j ha hb
+  have he := h j ha
+  rw [getElem!_pos a j ha,getElem!_pos b j hb] at he
+  exact he
+
+/-- Correctly shaped full and split vectors are uniquely determined by
+    all actual local checks, including the direct zero-width case. -/
+theorem localChecks_iff_genuine (p : Prepared) (h : AdviceSides p)
+    (eta gamma : Hints) (he : HintsShape p eta) (hg : HintsShape p gamma)
+    (axis : Nat) (ha : axis < 2*p.placement.k) (x : Nat → Bool) :
+    (∀ color < p.placement.g, localChecks p eta gamma axis color x = true) ↔
+      eta = preparedAdvice p x ∧ gamma = splitAdvice p axis x := by
+  constructor
+  · intro hc
+    have hentry (j : Nat) (hj : j < p.blocks.length) :
+        eta[j]! = (preparedAdvice p x)[j]! ∧
+        gamma[j]! = (splitAdvice p axis x)[j]! := by
+      have hjz : j < p.blocks.zipIdx.length := by simpa using hj
+      have hz : p.blocks.zipIdx[j] ∈ p.blocks.zipIdx := List.getElem_mem hjz
+      rw [List.getElem_zipIdx] at hz
+      simp only [Nat.zero_add] at hz
+      have ha' := (GIR.IndexedBlocks.map_get_of_mem_zipIdx p.blocks
+        (fun b => hintVector p.keys b x (fun _ => true)) (p.blocks[j],j) hz).2.2
+      have hg' := (GIR.IndexedBlocks.map_get_of_mem_zipIdx p.blocks
+        (fun b => hintVector p.keys b x (fun t => !t.mask[axis]!)) (p.blocks[j],j) hz).2.2
+      change (preparedAdvice p x)[j]! = _ at ha'
+      change (splitAdvice p axis x)[j]! = _ at hg'
+      cases hb : p.blocks[j] with
+      | nil =>
+        have hm : p.blocks[j] ∈ p.blocks := List.getElem_mem hj
+        rw [hb] at hm
+        have hk := h.emptyKeys [] hm rfl
+        have hel := he.2 j (by rw [he.1]; exact hj)
+        have hgl := hg.2 j (by rw [hg.1]; exact hj)
+        rw [hk] at hel hgl
+        have he0 : eta[j]! = [] := List.length_eq_zero_iff.mp hel
+        have hg0 : gamma[j]! = [] := List.length_eq_zero_iff.mp hgl
+        rw [ha',hg',he0,hg0,hk]
+        exact ⟨rfl,rfl⟩
+      | cons s bs =>
+        rw [hb] at hz
+        have hh := localChecks_force_block p h eta gamma axis ha x hc s bs j hz
+        rw [ha',hg',hb]
+        exact ⟨hh.2,hh.1⟩
+    have hal : (preparedAdvice p x).length = p.blocks.length := by simp [preparedAdvice]
+    have hgl : (splitAdvice p axis x).length = p.blocks.length := by simp [splitAdvice]
+    refine ⟨hints_eq_of_entries _ _ (he.1.trans hal.symm) ?_,
+      hints_eq_of_entries _ _ (hg.1.trans hgl.symm) ?_⟩
+    · intro j hj
+      exact (hentry j (by rw [← he.1]; exact hj)).1
+    · intro j hj
+      exact (hentry j (by rw [← hg.1]; exact hj)).2
+  · rintro ⟨rfl,rfl⟩ color _
+    exact genuine_localChecks p axis color x
+
+#print axioms localChecks_iff_genuine
 
 end GIR.Counting

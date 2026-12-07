@@ -25,7 +25,7 @@ theorem hintAt_occupied (b : List Slot) (x : Nat → Bool) (u : Mask)
   intro t ht
   simp only [Function.comp_def,occupiedValue]
   rw [GIR.Occupied.read_present _ _ _ _ hn ht]
-  cases hd : disjoint u t.mask <;> cases hx : x t.edge.2 <;> simp [hd,hx,slotBit]
+  cases hd : disjoint u t.mask <;> cases hx : x t.edge.2 <;> simp [hx,slotBit]
 
 theorem hintVector_occupied (keys : List Mask) (b : List Slot) (x : Nat → Bool)
     (hn : (b.map Slot.mask).Nodup) :
@@ -103,7 +103,7 @@ private theorem split_linear_sum (ts : List LinearTerm) (axis : Nat) (x : Nat �
   | cons t ts ih =>
     simp only [List.map_cons,List.sum_cons]
     by_cases hd : t.degree[axis]! = 0 <;> cases hx : x t.varId <;>
-      simp [hd,hx] at ih ⊢ <;> omega
+      simp [hd] at ih ⊢ <;> omega
 
 theorem linearParts_atOne (p : Prepared) (eta : Hints) (axis : Nat)
     (i : Incidence) (x : Nat → Bool) :
@@ -187,11 +187,11 @@ theorem prepare_recover (g k n d : Nat) (f : Formula) (hg : 0 < g)
   let rows := f.map (List.map Prod.fst)
   let p := place g k n rows
   let prep := prepare p d f
+  change ∀ i ∈ prep.incidences,
+    atOne (linearPart prep (preparedAdvice prep x) axis false i x) +
+      atOne (linearPart prep (preparedAdvice prep x) axis true i x) =
+      (if x i.edge.2 then 1 else 0)
   intro i hi
-  change i ∈ prep.incidences at hi
-  change atOne (linearPart prep (preparedAdvice prep x) axis false i x) +
-    atOne (linearPart prep (preparedAdvice prep x) axis true i x) =
-    (if x i.edge.2 then 1 else 0)
   have hi' : i ∈ (copies p).zipIdx.flatMap
       (fun z => z.1.map (preparedSlot p d f z.2 z.1)) := hi
   obtain ⟨b,hb,j,_hj,s,hs,he,had⟩ := GIR.IndexedBlocks.flatMap_origin (copies p)

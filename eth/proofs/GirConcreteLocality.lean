@@ -68,10 +68,12 @@ theorem place_finite_locality (g k n d : Nat) (f : Formula) (hg : 0 < g)
     rw [hm,hedge,hvar]
     apply mismatches_coordinate
     · change axis < (pairOf q.variables q.predicates s.edge).2.length
-      rw [hs'.2.1]
+      have hw : (pairOf q.variables q.predicates s.edge).2.length = 2*k := hs'.2.1
+      rw [hw]
       exact ha
     · change axis < (pairOf q.variables q.predicates v.edge).1.length
-      rw [hv'.1.1]
+      have hw : (pairOf q.variables q.predicates v.edge).1.length = 2*k := hv'.1.1
+      rw [hw]
       exact ha
 
 theorem direct_finite_locality (g k n : Nat) (f : Formula) (hg : 0 < g)
@@ -125,6 +127,7 @@ theorem scheduled_finite_locality (a b g n : Nat) (f : Formula) (hg : 0 < g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     FiniteLocality (scheduledPrepared a b g n f) n f.length := by
   unfold scheduledPrepared
+  dsimp only
   split
   · exact direct_finite_locality _ _ _ _ hg hv
   · exact place_finite_locality _ _ _ _ _ hg hv
@@ -140,7 +143,7 @@ theorem finite_color_bound (p : Prepared) (n m : Nat) (h : FiniteLocality p n m)
     exact List.getElem_mem hj
   have hv := h.addresses _ (List.mem_append_left _ hmem)
   have hi : axis < (p.placement.variables[j]!).length := by omega
-  rw [getElem!_pos _ _ hi]
+  rw [getElem!_pos (p.placement.variables[j]!) axis hi]
   exact hv.2 _ (List.getElem_mem hi)
 
 theorem finite_local_linear (p : Prepared) (n m : Nat) (h : FiniteLocality p n m)
@@ -153,8 +156,8 @@ theorem finite_local_linear (p : Prepared) (n m : Nat) (h : FiniteLocality p n m
   have hz : t.degree[axis]! = 0 := by simpa using hr
   have hm := h.markers i hi t ht axis ha
   rw [hz] at hm
-  have he : p.placement.predicates[i.edge.1]![axis]! ==
-      p.placement.variables[t.varId]![axis]! = true := by
+  have he : (p.placement.predicates[i.edge.1]![axis]! ==
+      p.placement.variables[t.varId]![axis]!) = true := by
     split at hm
     · assumption
     · omega

@@ -26,21 +26,21 @@
     },
     {
       "pr": 517,
-      "head": "45e5853d491c231b641dcfc30f136f92fb17f6fa",
+      "head": "98c110b78c88b62c1c10a8b4f178e177e4ca58fb",
       "module": "QueryStreamFiniteCursor",
       "git_blob": "313826084eeae27329f5b09b15ee09ae1e70e5f3"
     },
     {
       "pr": 517,
-      "head": "45e5853d491c231b641dcfc30f136f92fb17f6fa",
+      "head": "98c110b78c88b62c1c10a8b4f178e177e4ca58fb",
       "module": "QueryStreamCodeSearch",
-      "git_blob": "6402dce68bfdcff2e821c8248fb47a1d26f942cd"
+      "git_blob": "dc10593342ca04a94a70ccd6d7854bda3150f2c5"
     },
     {
       "pr": 518,
-      "head": "b81ce6e28b28c9cbf4e3e9aca48bf1b67ceb92df",
+      "head": "4d23117cf0cfcc962075fe17ce9d17244d39710f",
       "module": "QueryStreamFrontendAdmission",
-      "git_blob": "d8fe7b078d4907ebe555fff7003d3b4c60bfc383"
+      "git_blob": "dd40a2f7f0434352824f17c26a56f553a87a86b5"
     },
     {
       "pr": 519,
@@ -51,15 +51,8 @@
   ],
   "qualification_only": true,
   "previous_qualification": {
-    "head": "57c09f9e47a8406c154e5f13f36b34000267e16f",
-    "run": 47703104123,
-    "status": "KERNEL_CHECKED_ALL_FIVE",
-    "merged": [
-      501,
-      502,
-      503,
-      504,
-      505
-    ]
+    "head": "84263f7e2218c82b1a25d474c601b53b4e202024",
+    "run": 47718836396,
+    "status": "FINITE_CURSOR_AND_502_503_505_KERNEL_CHECKED_517_518_FAILED_519_BLOCKED"
   }
 }

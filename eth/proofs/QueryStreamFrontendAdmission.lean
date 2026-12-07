@@ -63,7 +63,8 @@ theorem queryRun_codes_lt {n : ℕ} (source : ExecQuantitativeSparsify.Formula n
     (mark : Option (Fin (clauseWords source).length)) :
     ∀ i, ∀ c ∈ (queryRun source rows mark).codes i, c < 2*n := by
   intro i c hc
-  have hi : i.val < source.length := by simpa using i.isLt
+  have hi : i.val < source.length :=
+    Nat.lt_of_lt_of_eq i.isLt (clauseWords_length source)
   have he : (queryRun source rows mark).codes i =
       (source[i.val]'hi).map Encoding.literalCode := by
     unfold queryRun clauseCodes

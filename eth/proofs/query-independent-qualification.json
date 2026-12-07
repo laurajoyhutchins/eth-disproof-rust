@@ -38,9 +38,9 @@
     },
     {
       "pr": 518,
-      "head": "4d23117cf0cfcc962075fe17ce9d17244d39710f",
+      "head": "1cf2da7babe86999223577d32a526824f998bf77",
       "module": "QueryStreamFrontendAdmission",
-      "git_blob": "dd40a2f7f0434352824f17c26a56f553a87a86b5"
+      "git_blob": "9e346afe0768d845f00ee4fcb53467b2d5f1841b"
     },
     {
       "pr": 519,
@@ -51,8 +51,12 @@
   ],
   "qualification_only": true,
   "previous_qualification": {
-    "head": "84263f7e2218c82b1a25d474c601b53b4e202024",
-    "run": 47718836396,
-    "status": "FINITE_CURSOR_AND_502_503_505_KERNEL_CHECKED_517_518_FAILED_519_BLOCKED"
+    "head": "36f7b06c7b32f372627d92287a6f5f34d73affa1",
+    "run": 47719792800,
+    "status": "FINITE_CURSOR_AND_502_503_505_517_519_KERNEL_CHECKED_518_FAILED",
+    "merged": [
+      517,
+      519
+    ]
   }
 }

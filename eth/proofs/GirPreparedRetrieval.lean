@@ -95,8 +95,10 @@ theorem linearPart_atOne (p : Prepared) (eta : Hints) (axis : Nat) (remote : Boo
   rw [fold_linear_atOne,scalar_atOne]
 
 private theorem split_linear_sum (ts : List LinearTerm) (axis : Nat) (x : Nat → Bool) :
-    (ts.map (fun t => if (t.degree[axis]! != 0) == false && x t.varId then t.coefficient else 0)).sum +
-      (ts.map (fun t => if (t.degree[axis]! != 0) == true && x t.varId then t.coefficient else 0)).sum =
+    (ts.map (fun t => if (t.degree[axis]! != 0) == false && x t.varId then
+      t.coefficient else 0)).sum +
+      (ts.map (fun t => if (t.degree[axis]! != 0) == true && x t.varId then
+        t.coefficient else 0)).sum =
       (ts.map (fun t => if x t.varId then t.coefficient else 0)).sum := by
   induction ts with
   | nil => rfl

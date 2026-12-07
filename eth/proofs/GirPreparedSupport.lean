@@ -35,7 +35,8 @@ theorem mismatches_sum (x y : Address) : (mismatches x y).sum = distance x y := 
     | nil => rfl
     | cons b y =>
       simp only [mismatches,List.zipWith_cons_cons,List.sum_cons,distance]
-      rw [show (List.zipWith (fun a b : Nat => if a == b then 0 else 1) x y).sum = distance x y from ih y]
+      rw [show (List.zipWith (fun a b : Nat => if a == b then 0 else 1) x y).sum =
+        distance x y from ih y]
       by_cases h : a = b <;> simp [h]
 
 private theorem copy_member (p : Placement) (c : List Slot) (hc : c ∈ copies p)
@@ -50,7 +51,8 @@ private theorem copy_member (p : Placement) (c : List Slot) (hc : c ∈ copies p
 private theorem slot_facts (g k n : Nat) (rows : List (List Nat)) (hg : 2 ≤ g) (_hk : 0 < k)
     (hv : validGraph n rows = true) (s : Slot) (hs : s ∈ (place g k n rows).slots) :
     s.mask.length = 2*k ∧ weight s.mask = k ∧
-    swap s.mask s.labels.1 s.labels.2 = pairOf (place g k n rows).variables (place g k n rows).predicates s.edge ∧
+    swap s.mask s.labels.1 s.labels.2 =
+      pairOf (place g k n rows).variables (place g k n rows).predicates s.edge ∧
     s.labels.1.length = 2*k ∧ s.labels.2.length = 2*k := by
   have h := place_mask_mem g k n rows s hs
   have hm := (mem_addresses _ _).mp h
@@ -67,7 +69,8 @@ private theorem slot_facts (g k n : Nat) (rows : List (List Nat)) (hg : 2 ≤ g)
     dsimp only
     have hw := unrank_length (2*k) k (((edges rows).take z.2).countP
       (fun f => pairOf ((List.range n).map (vertexColor g (2*k))) (predColors g (2*k) rows) f ==
-        pairOf ((List.range n).map (vertexColor g (2*k))) (predColors g (2*k) rows) z.1) % databaseSizeRun k)
+        pairOf ((List.range n).map (vertexColor g (2*k)))
+          (predColors g (2*k) rows) z.1) % databaseSizeRun k)
     have hs := swap_valid _ _ _ g (hv'.1.1.trans hw.symm) (hv'.2.1.trans hw.symm) hv'.1.2 hv'.2.2
     first | exact hs.1.1.trans hw | exact hs.2.1.trans hw
 
@@ -94,7 +97,8 @@ theorem occupied_coefficient_distance {p q : Nat} (par : Parameters p q)
     (g n : Nat) (rows : List (List Nat)) (hg : 2 ≤ g) (hk : 0 < par.k)
     (hv : validGraph n rows = true) (c : List Slot) (hc : c ∈ copies (place g par.k n rows))
     (s t : Slot) (hs : s ∈ c) (ht : t ∈ c) (hn : GIR.Linear.coefficient s.mask t.mask par.d ≠ 0) :
-    q*distance (place g par.k n rows).predicates[s.edge.1]! (place g par.k n rows).variables[t.edge.2]! ≤ p*(2*par.k) := by
+    q*distance (place g par.k n rows).predicates[s.edge.1]!
+      (place g par.k n rows).variables[t.edge.2]! ≤ p*(2*par.k) := by
   have h := copy_member _ _ hc s t hs ht
   have hs' := slot_facts g par.k n rows hg hk hv s h.1
   have ht' := slot_facts g par.k n rows hg hk hv t h.2.1
@@ -135,7 +139,8 @@ theorem prepared_term_origin (p : Placement) (d : Nat) (f : Formula)
 theorem prepared_term_support {a b : Nat} (par : Parameters a b)
     (g n : Nat) (f : Formula) (hg : 2 ≤ g) (hk : 0 < par.k)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true)
-    (i : Incidence) (hi : i ∈ (prepare (place g par.k n (f.map (List.map Prod.fst))) par.d f).incidences)
+    (i : Incidence)
+    (hi : i ∈ (prepare (place g par.k n (f.map (List.map Prod.fst))) par.d f).incidences)
     (v : LinearTerm) (ht : v ∈ i.terms) :
     let p := place g par.k n (f.map (List.map Prod.fst))
     v.degree.length = 2*par.k ∧ b*v.degree.sum ≤ a*(2*par.k) ∧
@@ -186,7 +191,8 @@ private theorem dedup_nodup [BEq α] [LawfulBEq α] (xs : List α) : xs.eraseDup
 termination_by xs.length
 decreasing_by have h := List.length_filter_le (fun b => !b == x) xs; simp; omega
 
-theorem copies_total_length (p : Placement) : ((copies p).map List.length).sum = p.slots.length := by
+theorem copies_total_length (p : Placement) :
+    ((copies p).map List.length).sum = p.slots.length := by
   have h := weighted_partition p.slots (p.slots.map copyKey).eraseDups copyKey (fun _ => 1)
     (dedup_nodup _) (fun s hs => List.mem_eraseDups.mpr (List.mem_map.mpr ⟨s,hs,rfl⟩))
   simpa [copies,List.map_map,Function.comp_def,List.countP_eq_length_filter,sum_ones] using h
@@ -197,7 +203,8 @@ theorem prepared_length (p : Placement) (d : Nat) (f : Formula) :
   rw [List.length_flatMap]
   simp only [List.length_map]
   have h : ((copies p).zipIdx.map (fun z => z.1.length)) = (copies p).map List.length := by
-    have aux (cs : List (List Slot)) (j : Nat) : (cs.zipIdx j).map (fun z => z.1.length) = cs.map List.length := by
+    have aux (cs : List (List Slot)) (j : Nat) :
+        (cs.zipIdx j).map (fun z => z.1.length) = cs.map List.length := by
       induction cs generalizing j with
       | nil => rfl
       | cons c cs ih => simp [List.zipIdx_cons,ih]
@@ -208,7 +215,8 @@ theorem edges_bound (n : Nat) (rows : List (List Nat)) (hv : validGraph n rows =
     (edges rows).length ≤ 3*n := by
   have h := weighted_partition (edges rows) (List.range n) Prod.snd (fun _ => 1) List.nodup_range
     (fun e he => List.mem_range.mpr (edge_indices n rows hv e he).2)
-  have he : ((List.range n).map fun j => (edges rows).countP (fun e => e.2 == j)).sum = (edges rows).length := by
+  have he : ((List.range n).map fun j =>
+      (edges rows).countP (fun e => e.2 == j)).sum = (edges rows).length := by
     simpa [sum_ones] using h
   rw [← he]
   have hdeg := (Bool.and_eq_true_iff.mp hv).2
@@ -244,10 +252,13 @@ theorem support_admitted {a b : Nat} (par : Parameters a b) (g n cap : Nat) (f :
       List.all_eq_true.mpr (fun j hj => by
         change (p.variables[t.varId]![j]! == p.predicates[i.edge.1]![j]! ||
           p.variables[t.varId]![j]! == p.variables[i.edge.2]![j]!) = true
-        exact Bool.or_eq_true_iff.mpr ((h.2.2 j (List.mem_range.mp hj)).imp beq_iff_eq.mpr beq_iff_eq.mpr))⟩
+        exact Bool.or_eq_true_iff.mpr
+          ((h.2.2 j (List.mem_range.mp hj)).imp beq_iff_eq.mpr beq_iff_eq.mpr))⟩
   · apply decide_eq_true
-    change (prep.incidences.map (fun i => (i.terms.map (fun t => t.degree.sum)).foldl max 0)).sum ≤ (2*par.k)*cap
-    have hmax : ∀ i ∈ prep.incidences, (i.terms.map (fun t => t.degree.sum)).foldl max 0 ≤ a*(2*par.k)/b := by
+    change (prep.incidences.map (fun i => (i.terms.map (fun t => t.degree.sum)).foldl max 0)).sum ≤
+      (2*par.k)*cap
+    have hmax : ∀ i ∈ prep.incidences,
+        (i.terms.map (fun t => t.degree.sum)).foldl max 0 ≤ a*(2*par.k)/b := by
       intro i hi
       apply max_cap _ _ _ (Nat.zero_le _)
       intro z hz

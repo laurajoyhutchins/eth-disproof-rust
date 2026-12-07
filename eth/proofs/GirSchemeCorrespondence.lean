@@ -151,10 +151,11 @@ theorem scheduled_geographic_distance (a b g n : Nat) (f : Formula)
     · simpa [p,scheduledPrepared,hs] using
         direct_marker_distance g (universalK (4*b)) n f hv i
           (by simpa [p,scheduledPrepared,hs] using hi) t ht
-    · simpa [p,scheduledPrepared,hs] using
-        prepared_marker_distance
-          (place g (universalK (4*b)) n (f.map (List.map Prod.fst)))
-          (universalD a (4*b)) f i (by simpa [p,scheduledPrepared,hs] using hi) t ht
+    · let q := place g (universalK (4*b)) n (f.map (List.map Prod.fst))
+      let d := universalD a (4*b)
+      have hp : p = prepare q d f := by simp [p,scheduledPrepared,hs,q,d]
+      rw [hp] at hi ⊢
+      exact prepared_marker_distance q d f i hi t ht
   rw [← hm]
   exact h
 

@@ -8,32 +8,46 @@ open GIR.RobustRetrieval GIR.Embedding
 def readBits (js : List Nat) (bits : Mask) (j : Nat) : Bool :=
   (js.zip bits).any (fun (v,b) => v == j && b)
 
+private theorem readBits_cons (i j : Nat) (js : List Nat) (b : Bool) (bits : Mask) :
+    readBits (i::js) (b::bits) j = ((i == j && b) || readBits js bits j) := rfl
+
+private theorem readBits_cons_ne (i j : Nat) (js : List Nat) (b : Bool) (bits : Mask)
+    (h : i ≠ j) :
+    readBits (i::js) (b::bits) j = readBits js bits j := by
+  rw [readBits_cons]
+  have hb : (i == j) = false := by simp [h]
+  rw [hb]
+  rfl
+
+theorem readBits_missing (js : List Nat) (bits : Mask) (j : Nat) (h : j ∉ js) :
+    readBits js bits j = false := by
+  induction js generalizing bits with
+  | nil => rfl
+  | cons i js ih =>
+    cases bits with
+    | nil => rfl
+    | cons b bits =>
+      have hn : i ≠ j := fun he => h (by simp [he])
+      rw [readBits_cons_ne _ _ _ _ _ hn]
+      exact ih bits (fun hm => h (by simp [hm]))
+
 theorem readBits_map (js : List Nat) (x : Nat → Bool) (j : Nat) (hj : j ∈ js) :
     readBits js (js.map x) j = x j := by
   induction js with
   | nil => simp at hj
   | cons i js ih =>
+    simp only [List.map_cons]
     by_cases he : i = j
     · subst i
-      cases hx : x j
-      · have hfalse : readBits js (js.map x) j = false := by
-          by_cases hm : j ∈ js
-          · exact (ih hm).trans hx
-          · unfold readBits
-            apply List.any_eq_false.mpr
-            intro z hz
-            have hh := List.mem_zip.mp hz
-            have hn : z.1 ≠ j := fun h => hm (h ▸ hh.1)
-            simp [hn]
-        simp [readBits,hx,← readBits,hfalse]
-      · simp [readBits,hx]
-    · have hm : j ∈ js := by simpa [he,Ne.symm he] using hj
-      simpa [readBits,he] using ih hm
-
-private theorem readBits_cons_ne (i j : Nat) (js : List Nat) (b : Bool) (bits : Mask)
-    (h : i ≠ j) :
-    readBits (i::js) (b::bits) j = readBits js bits j := by
-  simp [readBits,h]
+      rw [readBits_cons]
+      by_cases hm : j ∈ js
+      · rw [ih hm]
+        cases x j <;> simp
+      · rw [readBits_missing js (js.map x) j hm]
+        simp
+    · have hm : j ∈ js := by simpa [Ne.symm he] using hj
+      rw [readBits_cons_ne _ _ _ _ _ he]
+      exact ih hm
 
 /-- Reading and re-encoding the actual local bit vector is lossless. -/
 theorem readBits_roundtrip (js : List Nat) (bits : Mask)
@@ -53,14 +67,8 @@ theorem readBits_roundtrip (js : List Nat) (bits : Mask)
         intro i hi
         exact readBits_cons_ne j i js b bits (fun h => hn'.1 (h ▸ hi))
       have hhead : readBits (j::js) (b::bits) j = b := by
-        have hz : readBits js bits j = false := by
-          unfold readBits
-          apply List.any_eq_false.mpr
-          intro z hz
-          have hh := List.mem_zip.mp hz
-          have hne : z.1 ≠ j := fun h => hn'.1 (h ▸ hh.1)
-          simp [hne]
-        simp [readBits,← readBits,hz]
+        rw [readBits_cons,readBits_missing js bits j hn'.1]
+        simp
       rw [List.map_cons,hhead,he,ih bits hn'.2 hlen]
 
 def clusterVars (p : Prepared) (axis color : Nat) : List Nat :=
@@ -104,7 +112,9 @@ theorem split_join (p : Prepared) (axis color : Nat) (bs : Nat → Mask)
     apply List.map_congr_left
     intro j hj
     have hc := (clusterVars_mem _ _ _ _).mp hj
-    simp [joinAssignment,hc.2]
+    unfold joinAssignment
+    dsimp only
+    rw [hc.2]
   rw [he]
   exact readBits_roundtrip _ _ (clusterVars_nodup _ _ _) ((mem_words _ _).mp hb)
 
@@ -116,23 +126,29 @@ theorem linearPart_congr (p : Prepared) (eta : Hints) (axis : Nat)
     (remote : Bool) (i : Incidence) (x y : Nat → Bool)
     (h : ∀ t ∈ i.terms, (t.degree[axis]! != 0) = remote → x t.varId = y t.varId) :
     linearPart p eta axis remote i x = linearPart p eta axis remote i y := by
+  have aux (ts : List LinearTerm) (acc : Poly)
+      (h : ∀ t ∈ ts, (t.degree[axis]! != 0) = remote → x t.varId = y t.varId) :
+      ts.foldl (fun acc t =>
+        if (t.degree[axis]! != 0) == remote && x t.varId then
+          insertTerm t.degree t.coefficient acc else acc) acc =
+      ts.foldl (fun acc t =>
+        if (t.degree[axis]! != 0) == remote && y t.varId then
+          insertTerm t.degree t.coefficient acc else acc) acc := by
+    induction ts generalizing acc with
+    | nil => rfl
+    | cons t ts ih =>
+      have ht : ∀ t ∈ ts, (t.degree[axis]! != 0) = remote → x t.varId = y t.varId :=
+        fun t ht hr => h t (by simp [ht]) hr
+      simp only [List.foldl_cons]
+      by_cases hr : (t.degree[axis]! != 0) = remote
+      · rw [h t (by simp) hr]
+        exact ih _ ht
+      · have he : ((t.degree[axis]! != 0) == remote) = false := by simp [hr]
+        rw [he]
+        exact ih acc ht
   unfold linearPart
-  generalize scalar (2*p.placement.k)
-    (if remote then 0 else GIR.Linear.constant i.mask p.d
-      (fun s => lookup p.keys eta[i.copy]! s)) = acc
-  revert h
-  generalize i.terms = ts
-  induction ts generalizing acc with
-  | nil => intros; rfl
-  | cons t ts ih =>
-    intro h
-    have ht : ∀ t ∈ ts, (t.degree[axis]! != 0) = remote → x t.varId = y t.varId :=
-      fun t ht hr => h t (by simp [ht]) hr
-    simp only [List.foldl_cons]
-    by_cases hr : (t.degree[axis]! != 0) = remote
-    · rw [h t (by simp) hr]
-      exact ih _ ht
-    · simpa [hr] using ih acc ht
+  dsimp only
+  exact aux _ _ h
 
 /-- Exact equality, stronger than coefficient equivalence, on the
     reader's cluster whenever the marker coordinates are faithful. -/
@@ -171,6 +187,7 @@ theorem clausePart_congr (p : Prepared) (eta : Hints) (axis row : Nat)
       linearPart p eta axis false z.1 x = linearPart p eta axis false z.1 y) :
     clausePart p eta axis row selected x = clausePart p eta axis row selected y := by
   unfold clausePart
+  dsimp only
   have he : ((selected.filter fun e => e.1.edge.1 == row).map fun (i,b) =>
       if b then scalar (2*p.placement.k) (if i.positive then -1 else 1) else
         let l := linearPart p eta axis false i x
@@ -190,6 +207,7 @@ theorem clausePart_congr (p : Prepared) (eta : Hints) (axis row : Nat)
     rw [hl]
   rw [he]
 
+#print axioms readBits_missing
 #print axioms readBits_map
 #print axioms readBits_roundtrip
 #print axioms clusterVars_mem

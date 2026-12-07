@@ -106,7 +106,7 @@ private theorem encode_blocks_length (k : Nat) (bs : List (List Slot))
     ((bs.map fun b => hintVector keys b x (fun _ => true)).flatMap (encodeHint k)).length =
       bs.length * (keys.length * packetWidth k) := by
   induction bs with
-  | nil => rfl
+  | nil => simp
   | cons b bs ih =>
     simp only [List.map_cons,List.flatMap_cons,List.length_append,encodeHint_length,
       hintVector,List.length_map,List.length_cons,Nat.succ_mul]
@@ -141,7 +141,7 @@ theorem direct_advice_codec (g k n : Nat) (f : Formula) (x : Nat → Bool) :
   rw [direct_advice_actual] at hv
   have he : v = [] := by simpa using hv
   subst v
-  exact decodeHint_roundtrip _ _ (by simp)
+  exact decodeHint_roundtrip _ _ (by intro v hv; cases hv)
 
 example : decodeHint 1 2 (encodeHint 1 [0,4]) = some [0,4] := by decide
 example : decodeHint 1 2 [true,false,false] = none := by decide

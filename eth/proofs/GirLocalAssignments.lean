@@ -143,7 +143,8 @@ theorem linearPart_congr (p : Prepared) (eta : Hints) (axis : Nat)
       by_cases hr : (t.degree[axis]! != 0) = remote
       · rw [h t (by simp) hr]
         exact ih _ ht
-      · have he : ((t.degree[axis]! != 0) == remote) = false := by simp [hr]
+      · have he : ((t.degree[axis]! != 0) == remote) = false := by
+          exact Bool.eq_false_iff.mpr (fun h => hr (beq_iff_eq.mp h))
         rw [he]
         exact ih acc ht
   unfold linearPart

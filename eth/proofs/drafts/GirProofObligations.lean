@@ -27,70 +27,70 @@ def compactBudgetOK (k d p q : Nat) : Bool :=
     q * (choosePrefix (2*k) d * packetWidth k) ≤ p * choose (2*k) k ∧
     (q-p)*k ≤ q*(d+1))
 
-def paperCutoff (k p q : Nat) : Nat := k - (p*k/q) - 1
+def relativeDistanceCutoff (k p q : Nat) : Nat := k - (p*k/q) - 1
 
-theorem weight_layer_card (n j : Nat) :
+theorem weight_layer_length_eq_choose (n j : Nat) :
     ((words n).filter (fun s => weight s == j)).length = choose n j := by
   sorry
 
-theorem addresses_card (k : Nat) :
+theorem addresses_length_eq_central_choose (k : Nat) :
     (addresses k).length = choose (2*k) k := by
   sorry
 
-theorem hintKeys_card (n d : Nat) :
+theorem hintKeys_length_eq_choosePrefix (n d : Nat) :
     (hintKeys n d).length = choosePrefix n d := by
   sorry
 
-theorem compactBudgetOK_eq (k d p q : Nat) :
+theorem compactBudgetOK_eq_budgetOK (k d p q : Nat) :
     compactBudgetOK k d p q = budgetOK k d p q := by
   sorry
 
-theorem central_binomial_lower (k : Nat) :
+theorem two_pow_le_width_mul_central_choose (k : Nat) :
     2^(2*k) ≤ (2*k+1)*choose (2*k) k := by
   sorry
 
-theorem paperCutoff_locality (k p q : Nat)
+theorem relativeDistanceCutoff_lt_and_distance_bound (k p q : Nat)
     (hk : 0 < k) (hp : 0 < p) (hq : 2*p < q) :
-    paperCutoff k p q < k ∧
-    (q-p)*k ≤ q*(paperCutoff k p q+1) := by
+    relativeDistanceCutoff k p q < k ∧
+    (q-p)*k ≤ q*(relativeDistanceCutoff k p q+1) := by
   sorry
 
 -- Integer-only eventual tail bound. Stronger analytic Chernoff estimates
 -- can prove this, but the executable selector needs precisely this inequality.
-theorem advice_tail_eventually (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
+theorem advice_bit_budget_eventually (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
     ∃ K : Nat, 0 < K ∧ ∀ k : Nat, K ≤ k →
-      q * (choosePrefix (2*k) (paperCutoff k p q) * packetWidth k)
+      q * (choosePrefix (2*k) (relativeDistanceCutoff k p q) * packetWidth k)
         ≤ p * choose (2*k) k := by
   sorry
 
-theorem theorem8_admitted_parameters (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
-    ∃ k : Nat, budgetOK k (paperCutoff k p q) p q = true := by
+theorem exists_admitted_retrieval_parameters (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
+    ∃ k : Nat, budgetOK k (relativeDistanceCutoff k p q) p q = true := by
   sorry
 
 -- A bounded implementation is deliberately exposed as a candidate search:
 -- selecting a sufficient bound and proving it sufficient remain separate.
-def searchK (p q limit : Nat) : Option Nat :=
-  (List.range (limit+1)).find? (fun k => compactBudgetOK k (paperCutoff k p q) p q)
+def findAdmittedHalfWidth (p q limit : Nat) : Option Nat :=
+  (List.range (limit+1)).find? (fun k => compactBudgetOK k (relativeDistanceCutoff k p q) p q)
 
-theorem searchK_sound (p q limit k : Nat) :
-    searchK p q limit = some k →
-      budgetOK k (paperCutoff k p q) p q = true := by
+theorem findAdmittedHalfWidth_sound (p q limit k : Nat) :
+    findAdmittedHalfWidth p q limit = some k →
+      budgetOK k (relativeDistanceCutoff k p q) p q = true := by
   sorry
 
-theorem searchK_complete (p q limit : Nat) :
-    (∃ k : Nat, k ≤ limit ∧ budgetOK k (paperCutoff k p q) p q = true) →
-      ∃ k : Nat, searchK p q limit = some k := by
+theorem findAdmittedHalfWidth_complete (p q limit : Nat) :
+    (∃ k : Nat, k ≤ limit ∧ budgetOK k (relativeDistanceCutoff k p q) p q = true) →
+      ∃ k : Nat, findAdmittedHalfWidth p q limit = some k := by
   sorry
 
-theorem hintAt_additive (db : List Mask) (f g : Mask → Int) (s : Mask) :
+theorem hintAt_add (db : List Mask) (f g : Mask → Int) (s : Mask) :
     hintAt db (fun t => f t + g t) s = hintAt db f s + hintAt db g s := by
   sorry
 
-theorem hintAt_homogeneous (db : List Mask) (f : Mask → Int) (s : Mask) (z : Int) :
+theorem hintAt_mul (db : List Mask) (f : Mask → Int) (s : Mask) (z : Int) :
     hintAt db (fun t => z * f t) s = z * hintAt db f s := by
   sorry
 
-theorem decodeTable_additive (k d : Nat) (s : Mask) (a b : List Int)
+theorem decodeTable_add (k d : Nat) (s : Mask) (a b : List Int)
     (f g : (t : Mask) → d < miss s t → Int)
     (ha : a.length = (hintKeys (2*k) d).length)
     (hb : b.length = a.length) :
@@ -98,7 +98,7 @@ theorem decodeTable_additive (k d : Nat) (s : Mask) (a b : List Int)
       decodeTable k d s a f + decodeTable k d s b g := by
   sorry
 
-theorem decodeTable_homogeneous (k d : Nat) (s : Mask) (a : List Int)
+theorem decodeTable_mul (k d : Nat) (s : Mask) (a : List Int)
     (f : (t : Mask) → d < miss s t → Int) (z : Int) :
     decodeTable k d s (a.map (z * ·)) (fun t h => z * f t h) =
       z * decodeTable k d s a f := by
@@ -137,7 +137,7 @@ def pairCount {G : Graph} {g u : Nat} (c : Placement G g u)
     (List.finRange u).all (fun a =>
       c.reader e.1 a == w a && c.variable e.2 a == t a))).length
 
-theorem degree3_edge_bound (G : Graph) (h : degree3 G) :
+theorem edges_length_le_three_mul_variables (G : Graph) (h : degree3 G) :
     G.edges.length ≤ 3*G.n := by
   sorry
 
@@ -146,7 +146,7 @@ theorem degree3_edge_bound (G : Graph) (h : degree3 G) :
 structure PlacementBuilder (g u : Nat) where
   build : (G : Graph) → Placement G g u
 
-theorem deterministic_balancing (g u : Nat) (hg : 2 ≤ g) (hu : 0 < u) :
+theorem exists_balanced_placement_builder (g u : Nat) (hg : 2 ≤ g) (hu : 0 < u) :
     ∃ B : PlacementBuilder g u, ∃ C : Nat, ∀ G : Graph, degree3 G →
       (∀ a s, g * clusterSize (B.build G) a s ≤ G.n + C) ∧
       (∀ w t, (g^u)^2 * pairCount (B.build G) w t ≤ 3*G.n + C) := by
@@ -166,7 +166,7 @@ def compatible {G : Graph} {g k : Nat} (c : Placement G g (2*k))
   (∀ a, copyVariable l s.val a = c.variable e.val.2 a) ∧
   (∀ a, copyReader l s.val a = c.reader e.val.1 a)
 
-theorem unique_copy_colors (g k : Nat) (s : Position k)
+theorem exists_unique_compatible_copy_colors (g k : Nat) (s : Position k)
     (w t : Address g (2*k)) :
     ∃ l : Colors g (2*k),
       (∀ a, copyReader l s.val a = w a) ∧
@@ -188,7 +188,7 @@ def embeddingValid {G : Graph} {g k : Nat} (E : Embedding G g k) : Prop :=
   (∀ c s e, E.entry c s = some e → E.locate e = (c,s) ∧
     compatible E.placement (E.colors c) s e)
 
-theorem compatible_far_is_close {G : Graph} {g k d p q : Nat}
+theorem reader_variable_distance_le_of_distant_slots {G : Graph} {g k d p q : Nat}
     (E : Embedding G g k) (h : embeddingValid E)
     (hb : budgetOK k d p q = true)
     (c : Fin E.r) (s t : Position k) (e f : Incidence G)
@@ -198,7 +198,7 @@ theorem compatible_far_is_close {G : Graph} {g k d p q : Nat}
       ≤ p * (2*k) := by
   sorry
 
-theorem compatible_two_local {G : Graph} {g k : Nat}
+theorem variable_color_eq_reader_or_target_of_same_copy {G : Graph} {g k : Nat}
     (E : Embedding G g k) (h : embeddingValid E)
     (c : Fin E.r) (s t : Position k) (e f : Incidence G)
     (he : E.entry c s = some e) (hf : E.entry c t = some f)
@@ -262,7 +262,7 @@ def ValidScheme {G : Graph} {g u : Nat} (S : Scheme G g u)
 structure GIRBuilder (g u : Nat) where
   build : (G : Graph) → Scheme G g u
 
-theorem theorem6_two_local_GIR (p q g : Nat) (hp : 0 < p)
+theorem exists_two_local_GIR_builder (p q g : Nat) (hp : 0 < p)
     (hq : 2*p < q) (hg : 2 ≤ g) :
     ∃ u : Nat, 0 < u ∧ ∃ B : GIRBuilder g u, ∃ C : Nat,
       ∀ G : Graph, degree3 G → ValidScheme (B.build G) p q C := by
@@ -282,16 +282,16 @@ def totalDegree {u : Nat} (v : Exponent u) : Nat :=
 def owner {u : Nat} (v : Exponent u) (κ : Nat) : Option (Fin u) :=
   (List.finRange u).find? (fun a => v a ≤ κ)
 
-theorem low_coordinate_exists {u : Nat} (hu : 0 < u)
+theorem exists_coordinate_le_of_totalDegree_lt {u : Nat} (hu : 0 < u)
     (v : Exponent u) (κ : Nat) (h : totalDegree v < u*(κ+1)) :
     ∃ a : Fin u, v a ≤ κ := by
   sorry
 
-theorem owner_sound {u : Nat} (v : Exponent u) (κ : Nat) (a : Fin u) :
+theorem coordinate_le_of_owner_eq_some {u : Nat} (v : Exponent u) (κ : Nat) (a : Fin u) :
     owner v κ = some a → v a ≤ κ := by
   sorry
 
-theorem owner_complete {u : Nat} (v : Exponent u) (κ : Nat) :
+theorem exists_owner_of_coordinate_le {u : Nat} (v : Exponent u) (κ : Nat) :
     (∃ a : Fin u, v a ≤ κ) → ∃ a : Fin u, owner v κ = some a := by
   sorry
 
@@ -337,7 +337,7 @@ def adviceComplete {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
   A.adviceCandidates.Nodup ∧
   ∀ x, binary x → (fun c => S.hint c x) ∈ A.adviceCandidates
 
-theorem advice_fibres_partition {P : Problem} {g u : Nat}
+theorem sum_advice_fibre_counts_eq_referenceCount {P : Problem} {g u : Nat}
     {S : Scheme P.graph g u} (A : CountingPipeline P g u S)
     (h : adviceComplete A) :
     sumInt A.adviceCandidates (fun eta => (fibreCount P S eta : Int)) =
@@ -368,7 +368,7 @@ def ownershipCorrect {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
       sumInt (List.finRange u) (fun a =>
         if owner v κ == some a then coeff (A.truncated eta a κ) v else 0)
 
-theorem owned_coefficients_exact {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
+theorem owned_coeff_eq_marked_coeff {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
     (A : CountingPipeline P g u S) (κ : Nat) (hu : 0 < u)
     (hd : degreeBound A κ) (ht : truncationCorrect A κ)
     (ho : ownershipCorrect A κ) (eta : Fin S.r → Fin S.hlen → Int)
@@ -380,7 +380,7 @@ def runCorrectByConstruction {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
     (A : CountingPipeline P g u S) (κ : Nat) : Prop :=
   (A.run κ : Int) = sumInt A.adviceCandidates (fun eta => oneEval (A.owned eta κ))
 
-theorem counting_correct {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
+theorem run_eq_referenceCount_of_pipeline_contracts {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
     (A : CountingPipeline P g u S) (κ : Nat) (hu : 0 < u)
     (ha : adviceComplete A) (hm : markedCorrect A) (hd : degreeBound A κ)
     (ht : truncationCorrect A κ) (ho : ownershipCorrect A κ)
@@ -396,12 +396,12 @@ def slotValue {G : Graph} {g k : Nat} (E : Embedding G g k)
   | none => 0
   | some e => x e.val.2
 
-theorem slotValue_target {G : Graph} {g k : Nat} (E : Embedding G g k)
+theorem slotValue_locate_eq_assignment {G : Graph} {g k : Nat} (E : Embedding G g k)
     (h : embeddingValid E) (e : Incidence G) (x : Assignment G) :
     slotValue E (E.locate e).1 (E.locate e).2 x = x e.val.2 := by
   sorry
 
-theorem slotValue_binary {G : Graph} {g k : Nat} (E : Embedding G g k)
+theorem slotValue_nonneg_le_one_of_binary {G : Graph} {g k : Nat} (E : Embedding G g k)
     (x : Assignment G) (h : binary x) (c : Fin E.r) (s : Position k) :
     0 ≤ slotValue E c s x ∧ slotValue E c s x ≤ 1 := by
   sorry
@@ -412,14 +412,14 @@ theorem slotValue_binary {G : Graph} {g k : Nat} (E : Embedding G g k)
 structure EmbeddingBuilder (g k : Nat) where
   build : (G : Graph) → Embedding G g k
 
-theorem deterministic_embedding (g k : Nat) (hg : 2 ≤ g) (hk : 0 < k) :
+theorem exists_capacity_bounded_embedding_builder (g k : Nat) (hg : 2 ≤ g) (hk : 0 < k) :
     ∃ B : EmbeddingBuilder g k, ∃ C : Nat, ∀ G : Graph, degree3 G →
       embeddingValid (B.build G) ∧
       (addresses k).length * (B.build G).r ≤ 3*G.n + C ∧
       (∀ a s, g*clusterSize (B.build G).placement a s ≤ G.n+C) := by
   sorry
 
-theorem copy_budget_large (p q L b C : Nat) (hp : 0 < p)
+theorem total_advice_bits_le_budget_of_copy_capacity (p q L b C : Nat) (hp : 0 < p)
     (h : 4*q*b ≤ p*L) :
     ∀ n r : Nat, C ≤ n → L*r ≤ 3*n+C → q*r*b ≤ p*n := by
   sorry
@@ -434,12 +434,12 @@ def restrictOther {G : Graph} {g u : Nat} (c : Placement G g u)
     (a : Fin u) (s : Fin g) (x : Assignment G) : Assignment G :=
   fun j => if c.variable j a = s then 0 else x j
 
-theorem restriction_binary {G : Graph} {g u : Nat} (c : Placement G g u)
+theorem restrict_and_restrictOther_binary {G : Graph} {g u : Nat} (c : Placement G g u)
     (a : Fin u) (s : Fin g) (x : Assignment G) (h : binary x) :
     binary (restrict c a s x) ∧ binary (restrictOther c a s x) := by
   sorry
 
-theorem hint_split {G : Graph} {g u : Nat} (S : Scheme G g u)
+theorem hint_eq_restrict_add_restrictOther {G : Graph} {g u : Nat} (S : Scheme G g u)
     (h : LinearHint S) (c : Fin S.r) (a : Fin u) (s : Fin g)
     (x : Assignment G) (i : Fin S.hlen) :
     S.hint c x i = S.hint c (restrict S.placement a s x) i +
@@ -451,7 +451,7 @@ abbrev HintVector (h : Nat) := Fin h → Int
 def indicator {h : Nat} (x y : HintVector h) : Int :=
   if (List.finRange h).all (fun i => x i == y i) then 1 else 0
 
-theorem advice_indicator_convolution {h : Nat} (gamma : List (HintVector h))
+theorem indicator_add_eq_sum_product_indicators {h : Nat} (gamma : List (HintVector h))
     (x y eta : HintVector h) (hn : gamma.Nodup) (hx : x ∈ gamma) :
     indicator (fun i => x i + y i) eta =
       sumInt gamma (fun t => indicator x t * indicator y (fun i => eta i - t i)) := by
@@ -461,7 +461,7 @@ def localFunction {G : Graph} {g u : Nat} (c : Placement G g u)
     (a : Fin u) (s : Fin g) (f : Assignment G → Int) : Prop :=
   ∀ x y, (∀ j, c.variable j a = s → x j = y j) → f x = f y
 
-theorem hint_other_cluster_local {G : Graph} {g u : Nat} (S : Scheme G g u)
+theorem hint_restrictOther_local_of_two_cluster_support {G : Graph} {g u : Nat} (S : Scheme G g u)
     (c : Fin S.r) (a : Fin u) (s t : Fin g) (i : Fin S.hlen)
     (hs : ∀ x y : Assignment G,
       (∀ j, S.placement.variable j a = s ∨ S.placement.variable j a = t → x j = y j) →
@@ -483,7 +483,7 @@ def factorSupported {G : Graph} (i : Fin G.m) (f : Factor G) : Prop :=
 structure FactorBuilder (P : Problem) where
   factors : Fin P.graph.m → Factor P.graph
 
-theorem multilinear_truth_table (P : Problem) (hd : degree3 P.graph)
+theorem exists_supported_multilinear_predicate_factors (P : Problem) (hd : degree3 P.graph)
     (hl : predicateLocal P) :
     ∃ B : FactorBuilder P, ∀ i, factorSupported i (B.factors i) ∧
       ∀ x, binary x →
@@ -501,7 +501,7 @@ def markedInput {G : Graph} {g u : Nat} (S : Scheme G g u)
     S.coefficient e j * x j *
       markWeight (S.placement.reader e.val.1) (S.placement.variable j) t)
 
-theorem markedInput_at_one {G : Graph} {g u : Nat} (S : Scheme G g u)
+theorem markedInput_one_eq_decode {G : Graph} {g u : Nat} (S : Scheme G g u)
     (e : Incidence G) (eta : Fin S.r → HintVector S.hlen) (x : Assignment G) :
     markedInput S e eta (fun _ => 1) x = decode S e eta x := by
   sorry
@@ -525,20 +525,20 @@ def remoteInput {G : Graph} {g u : Nat} (S : Scheme G g u)
           if b = a ∨ S.placement.reader e.val.1 b = S.placement.variable j b
           then 1 else t b))
 
-theorem markedInput_split {G : Graph} {g u : Nat} (S : Scheme G g u)
+theorem markedInput_eq_local_add_marked_remote {G : Graph} {g u : Nat} (S : Scheme G g u)
     (e : Incidence G) (eta : Fin S.r → HintVector S.hlen)
     (a : Fin u) (t : Fin u → Int) (x : Assignment G) :
     markedInput S e eta t x = localInput S e eta a t x + t a*remoteInput S e a t x := by
   sorry
 
-theorem localInput_support {G : Graph} {g u : Nat} (S : Scheme G g u)
+theorem localInput_depends_on_reader_cluster {G : Graph} {g u : Nat} (S : Scheme G g u)
     (e : Incidence G) (eta : Fin S.r → HintVector S.hlen)
     (a : Fin u) (t : Fin u → Int) :
     localFunction S.placement a (S.placement.reader e.val.1 a)
       (localInput S e eta a t) := by
   sorry
 
-theorem remoteInput_support {G : Graph} {g u : Nat} (S : Scheme G g u)
+theorem remoteInput_depends_on_target_cluster {G : Graph} {g u : Nat} (S : Scheme G g u)
     (p q C : Nat) (h : ValidScheme S p q C)
     (e : Incidence G) (a : Fin u) (t : Fin u → Int) :
     localFunction S.placement a (S.placement.variable e.val.2 a)
@@ -556,7 +556,7 @@ def clusterAssignments {G : Graph} {g u : Nat} (c : Placement G g u)
       if bits[(js.idxOf j)]?.getD false then 1 else 0
     else 0)
 
-theorem cluster_factorization {G : Graph} {g u : Nat} (c : Placement G g u)
+theorem sum_assignment_products_eq_product_cluster_sums {G : Graph} {g u : Nat} (c : Placement G g u)
     (a : Fin u) (W : Fin g → Assignment G → Int)
     (h : ∀ s, localFunction c a s (W s)) :
     sumInt (words G.n) (fun bits =>
@@ -584,7 +584,7 @@ structure OccurrenceReduction where
   output : CNF
   unused : Nat
 
-theorem implication_cycle_equal (n : Nat) (hn : 0 < n)
+theorem assignment_constant_of_cyclic_implications (n : Nat) (hn : 0 < n)
     (x : Fin n → Bool)
     (h : ∀ j : Fin n, x j = true →
       x ⟨(j.val+1)%n, Nat.mod_lt _ hn⟩ = true) :
@@ -593,7 +593,7 @@ theorem implication_cycle_equal (n : Nat) (hn : 0 < n)
 
 -- The candidate must be implemented by occurrence indexing and cycles;
 -- existence is an interface target, not an executable reduction.
-theorem lemma10_occurrence_reduction :
+theorem exists_count_preserving_occurrence_reduction :
     ∃ reduce : CNF → OccurrenceReduction, ∀ F : CNF, width3 F →
       width3 (reduce F).output ∧
       (∀ j, occurrences (reduce F).output j ≤ 3) ∧
@@ -609,15 +609,15 @@ def loopEnvelope (n g u r b κ C : Nat) : Nat :=
   2^(r*b) * 2^(r*b) * u * lowSubsets (3*n) κ *
     g * 2^((n+C+g-1)/g) * (3*n+1)^u
 
-theorem lowSubsets_monotone (m n κ : Nat) (h : m ≤ n) :
+theorem lowSubsets_mono (m n κ : Nat) (h : m ≤ n) :
     lowSubsets m κ ≤ lowSubsets n κ := by
   sorry
 
-theorem monomial_box_card (u n : Nat) :
+theorem monomial_box_size_eq_pow (u n : Nat) :
     ((List.range (3*n+1)).length)^u = (3*n+1)^u := by
   sorry
 
-theorem advice_candidates_bound {P : Problem} {g u : Nat}
+theorem adviceCandidates_length_le_pow_bits {P : Problem} {g u : Nat}
     {S : Scheme P.graph g u} (A : CountingPipeline P g u S)
     (hn : A.adviceCandidates.Nodup)
     (hc : ∀ eta ∈ A.adviceCandidates, ∀ c : Fin S.r,
@@ -629,7 +629,7 @@ theorem advice_candidates_bound {P : Problem} {g u : Nat}
     A.adviceCandidates.length ≤ 2^(S.r*S.b) := by
   sorry
 
-theorem partial_candidates_bound {P : Problem} {g u : Nat}
+theorem partialCandidates_length_le_pow_bits {P : Problem} {g u : Nat}
     {S : Scheme P.graph g u} (A : CountingPipeline P g u S) (a : Fin u)
     (hn : (A.partialCandidates a).Nodup)
     (hc : ∀ eta ∈ A.partialCandidates a, ∀ c : Fin S.r,
@@ -660,7 +660,7 @@ def envelope (n : Nat) (p : FiniteParameters) : Nat :=
 -- Fixed-rate mathematical bound for the counting loops, not construction.
 -- Parameters may depend on n via actual scheme dimensions r and slack;
 -- g,u and slack here are uniform constants for the selected rate.
-theorem fixed_rate_loop_envelope (epsDen : Nat) (he : 0 < epsDen) :
+theorem exists_fixed_parameters_for_exponential_rate_bound (epsDen : Nat) (he : 0 < epsDen) :
     ∃ p q g u C D B : Nat, 0 < p ∧ 2*p < q ∧
       2 ≤ g ∧ 0 < u ∧ 0 < B ∧
       ∀ n r b κ : Nat, q*r*b ≤ p*n → q*κ ≤ 3*p*n →

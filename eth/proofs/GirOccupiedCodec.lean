@@ -141,7 +141,7 @@ theorem direct_advice_codec (g k n : Nat) (f : Formula) (x : Nat → Bool) :
   rw [direct_advice_actual] at hv
   have he : v = [] := by simpa using hv
   subst v
-  exact decodeHint_roundtrip _ _ (by intro v hv; cases hv)
+  exact decodeHint_roundtrip k ([] : List Int) (by simp)
 
 example : decodeHint 1 2 (encodeHint 1 [0,4]) = some [0,4] := by decide
 example : decodeHint 1 2 [true,false,false] = none := by decide

@@ -1,0 +1,54 @@
+name: GIR core kernel qualification
+
+on:
+  pull_request:
+    paths:
+      - 'eth/proofs/Gir*.lean'
+      - 'eth/proofs/drafts/GirPreparedRetrieval.lean'
+      - 'eth/proofs/drafts/GirSmallInstance.lean'
+      - '.github/workflows/gir-core-qualification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gir-core-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore exact Lean core toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.34.1/lean-4.34.1-linux.tar.zst
+          echo '47bf4bbd78f70c2e9670598ab7124d92b6efb7330ff33e5fbb4030f6fd72e4e4  lean.tar.zst' | sha256sum -c
+          tar --zstd -xf lean.tar.zst
+          echo "$RUNNER_TEMP/lean-4.34.1-linux/bin" >> "$GITHUB_PATH"
+      - name: Replay exact core dependency graph and candidate modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          lean --version | tee /tmp/gir-version
+          grep -q 5045d0056413266e57c625dcd7c365b10e377c52 /tmp/gir-version
+          cd eth/proofs
+          out=$(mktemp -d)
+          export LEAN_PATH="$out"
+          for m in QueryStreamFixedBlocks GirRobustRetrieval GirRobustRetrievalTable GirRobustRetrievalPacket GirBinomial GirAdviceBound GirEmbedding GirLinear GirGeographicCount GirContraction GirPlacementBalance GirIncidenceBalance GirPlacementAdmission GirPreparedSupport GirOccupiedLookup drafts/GirPreparedRetrieval drafts/GirSmallInstance; do
+            echo "::group::$m"
+            git hash-object "$m.lean"
+            lean -o "$out/$(basename "$m").olean" "$m.lean" > "$out/log" 2>&1 || { cat "$out/log"; exit 1; }
+            cat "$out/log"
+            if grep -E 'sorryAx|declaration uses .sorry.' "$out/log"; then exit 1; fi
+            echo "KERNEL_CHECKED=$m"
+            echo "::endgroup::"
+          done
+          echo 'GIR_CORE_AND_DRAFT_RETRIEVAL=KERNEL_CHECKED' >> "$GITHUB_STEP_SUMMARY"

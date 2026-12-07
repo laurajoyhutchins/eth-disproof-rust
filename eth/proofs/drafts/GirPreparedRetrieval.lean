@@ -1,6 +1,7 @@
 import GirPreparedSupport
 import GirContraction
 import GirOccupiedLookup
+import GirIndexedBlocks
 
 /-! Candidate integration of the occupied-slot recovery theorem with the
 actual prepared hint and linear term representations. Pending kernel replay. -/
@@ -101,8 +102,8 @@ private theorem split_linear_sum (ts : List LinearTerm) (axis : Nat) (x : Nat �
   | nil => rfl
   | cons t ts ih =>
     simp only [List.map_cons,List.sum_cons]
-    cases hd : (t.degree[axis]! != 0) <;> cases hx : x t.varId <;>
-      simp [hd,hx] <;> omega
+    by_cases hd : t.degree[axis]! = 0 <;> cases hx : x t.varId <;>
+      simp [hd,hx] at ih ⊢ <;> omega
 
 theorem linearParts_atOne (p : Prepared) (eta : Hints) (axis : Nat)
     (i : Incidence) (x : Nat → Bool) :
@@ -161,4 +162,61 @@ theorem prepared_incidence_recover (p : Prepared) (b : List Slot) (s : Slot)
 #print axioms linearParts_atOne
 #print axioms occupiedTerms_sum
 #print axioms prepared_incidence_recover
+
+/-- The genuine advice vector in occupied-copy order. -/
+def preparedAdvice (p : Prepared) (x : Nat → Bool) : Hints :=
+  p.blocks.map fun b => hintVector p.keys b x (fun _ => true)
+
+/-- Definitional view of the actual incidence constructor. -/
+def preparedSlot (p : Placement) (d : Nat) (f : Formula)
+    (j : Nat) (b : List Slot) (s : Slot) : Incidence :=
+  ⟨s.edge,j,s.mask,((f[s.edge.1]!).find? (fun l => l.1 == s.edge.2)).map Prod.snd |>.getD false,
+    occupiedTerms p d b s⟩
+
+/-- Discharge all incidence and advice correspondence hypotheses for every
+    incidence emitted by the actual prepare and place implementations. -/
+theorem prepare_recover (g k n d : Nat) (f : Formula) (hg : 0 < g)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (axis : Nat) (x : Nat → Bool) :
+    let p := place g k n (f.map (List.map Prod.fst))
+    let prep := prepare p d f
+    ∀ i ∈ prep.incidences,
+      atOne (linearPart prep (preparedAdvice prep x) axis false i x) +
+        atOne (linearPart prep (preparedAdvice prep x) axis true i x) =
+      (if x i.edge.2 then 1 else 0) := by
+  let rows := f.map (List.map Prod.fst)
+  let p := place g k n rows
+  let prep := prepare p d f
+  intro i hi
+  change i ∈ prep.incidences at hi
+  change atOne (linearPart prep (preparedAdvice prep x) axis false i x) +
+    atOne (linearPart prep (preparedAdvice prep x) axis true i x) =
+    (if x i.edge.2 then 1 else 0)
+  have hi' : i ∈ (copies p).zipIdx.flatMap
+      (fun z => z.1.map (preparedSlot p d f z.2 z.1)) := hi
+  obtain ⟨b,hb,j,_hj,s,hs,he,had⟩ := GIR.IndexedBlocks.flatMap_origin (copies p)
+    (preparedSlot p d f) (fun c => hintVector prep.keys c x (fun _ => true)) i hi'
+  have hm (t : Slot) (ht : t ∈ b) : t.mask.length = 2*k ∧ weight t.mask = k := by
+    have hc := hb
+    unfold copies at hc
+    obtain ⟨key,_,rfl⟩ := List.mem_map.mp hc
+    exact (mem_addresses _ _).mp
+      (place_mask_mem g k n rows t (List.mem_filter.mp ht).1)
+  have hn := place_collision_free g k n rows hg hv b hb
+  have hwidth := (hm s hs).1
+  have hw : ∀ t ∈ b, s.mask.length = t.mask.length ∧ weight s.mask = weight t.mask := by
+    intro t ht
+    exact ⟨hwidth.trans (hm t ht).1.symm,(hm s hs).2.trans (hm t ht).2.symm⟩
+  have hmask : i.mask = s.mask := by rw [he]; rfl
+  have hterms : i.terms = occupiedTerms p d b s := by rw [he]; rfl
+  have ha : (preparedAdvice prep x)[i.copy]! = hintVector prep.keys b x (fun _ => true) := by
+    rw [he]
+    exact had
+  have hr := prepared_incidence_recover prep b s i (preparedAdvice prep x)
+    axis x rfl hn hs hw hwidth hmask hterms ha
+  have hedge : i.edge = s.edge := by rw [he]; rfl
+  rw [hedge]
+  exact hr
+
+#print axioms prepare_recover
 end GIR.Counting

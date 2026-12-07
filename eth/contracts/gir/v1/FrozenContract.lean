@@ -37,6 +37,8 @@ def bounded3 (F : CNF) : Prop :=
   (∀ C ∈ F.clauses, 0 < C.length) ∧
   (∀ j : Fin F.n, occurrences F j ≤ 3)
 
+/-- Input and output stacks are lists, with the top at the head.
+    The first encoded bit is the first bit popped from the input stack. -/
 abbrev Word := List Bool
 
 /-- Unary self-delimiting natural, including zero. -/
@@ -79,7 +81,8 @@ structure Program where
       (Fin (labelMax + 1)) (Fin (stateMax + 1))
 
 /-- The sole operational semantics is the pinned Mathlib FinTM2 step.
-    A step executes one fixed finite statement tree. -/
+    One TM2 step executes one fixed finite statement tree, not one bit
+    operation. This embedding is field-for-field, with no program rewriting. -/
 def Program.toFinTM2 (P : Program) : Turing.FinTM2 where
   K := Fin (P.stackMax + 1)
   k₀ := P.inputStack

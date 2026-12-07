@@ -1,18 +1,19 @@
 {
   "schema": "gir-contract-manifest/v1",
   "status": "candidate_not_frozen",
-  "source_commit": "aca4fa5677222e72390e27032d48c9a36f89966d",
+  "source_commit": "9de51b364baa31449ccbd570713b6a329418df23",
   "lean": {
     "version": "4.34.1",
     "commit": "5045d0056413266e57c625dcd7c365b10e377c52",
     "imports": [
-      "Init"
+      "Mathlib.Computability.TuringMachine.Computable"
     ]
   },
   "files": [
     {
       "path": "eth/contracts/gir/v1/FrozenContract.lean",
-      "git_blob_sha1": "13e88b9cd33f88bb25296cd872b37494f2ecb2eb"
+      "git_blob_sha1": "40a4c13b2509caad79be9f8695e2c33645450d6a",
+      "sha256": "5140f4a187729ce656d971a25b06dc2d474fb4d264188fc1022e6b3b8f7c8394"
     }
   ],
   "contract": "GIR.Contract.V1.Accepts",
@@ -28,7 +29,7 @@
     "Quot.sound"
   ],
   "program_artifact": {
-    "format": "one ASCII 0/1 character per symbol in encodeProgram, no newline",
+    "format": "pending canonical FinTM2 statement-tree and finite-function truth-table encoding",
     "sha256": null,
     "status": "not_implemented"
   },
@@ -40,6 +41,13 @@
   },
   "approval": {
     "trusted_commit": null,
-    "policy": "Human-approved contract and checker commit must be pinned outside worker-controlled branches; changing both file and manifest is not authorization."
+    "policy": "Human-approved signed protected tag, CODEOWNERS and rulesets; worker tokens cannot alter approved tag or trusted checker. Not enforced yet."
+  },
+  "candidate_revision": 2,
+  "mathlib": {
+    "revision": "d13f23b723b8a846827a245b89c10fc7d3f11612",
+    "lockfile": "instrumentation/lean-env/lake-manifest.json",
+    "git_blob_sha1": "62669730d6a16d88f4f669026f078ef7802ef6a4",
+    "sha256": "f0536d9484cf10009251fbce1d4f0885717b70093aa22794bb6071ad17844aa3"
   }
 }

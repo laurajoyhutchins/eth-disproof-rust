@@ -343,7 +343,13 @@ theorem remoteSlots_partition (p : Prepared) (n m : Nat) (h : FiniteLocality p n
     unfold remoteSlots
     rw [List.countP_eq_length_filter]
     rw [List.filter_filter]
-    rfl
+    have hpred : (fun (z : Incidence × Bool) =>
+        match z with | (i,b) => b && p.placement.variables[i.edge.2]![axis]! == c) =
+        (fun z => key z == c && z.2) := by
+      funext z
+      rcases z with ⟨i,b⟩
+      exact Bool.and_comm _ _
+    rw [hpred]
   rw [he,hp]
   exact remote_zip_weight p.incidences selection hl.symm
 

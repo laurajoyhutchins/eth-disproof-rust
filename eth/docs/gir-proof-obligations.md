@@ -19,19 +19,19 @@ elaboration with sorry warnings would not qualify the result.
 
 | Stage | Source | Main declarations / completion obligations |
 | --- | --- | --- |
-| RIR combinatorics | Thm 8 | weight_layer_card, addresses_card, hintKeys_card, central_binomial_lower |
-| RIR parameter selection | Thm 8 | paperCutoff_locality, advice_tail_eventually, compactBudgetOK_eq, theorem8_admitted_parameters, searchK_sound, searchK_complete; implement a computable sufficient search bound |
-| Linear operators | Def 7, Thm 8 | hintAt_additive, hintAt_homogeneous, decodeTable_additive, decodeTable_homogeneous; explicit integer coefficients and rational scalar extension |
-| Address placement | Thm 6 | degree3_edge_bound, deterministic_balancing; implement cyclic assignment and reader-type bucketing |
-| Embedding | Thm 6 | unique_copy_colors, deterministic_embedding, slotValue_target, slotValue_binary; implement exact capacity, injection, padding, and zero-fill |
-| GIR locality | Def 5 | compatible_far_is_close, compatible_two_local; construct actual scheme from the RIR tables and decoder; prove both advice and decoder support |
-| Advice budget | Thm 6 | copy_budget_large, theorem6_two_local_GIR; finite small-instance branch, explicit constants, actual advice codec |
-| Weighted count | Sec 4.1–4.3 | advice_fibres_partition, multilinear_truth_table, restriction_binary, hint_split, advice_indicator_convolution, hint_other_cluster_local |
-| Marking and splitting | Sec 4.2, 4.4 | markedInput_at_one, markedInput_split, localInput_support, remoteInput_support; implement incidence-subset expansion (Claim 2, Fact 3) and actual marked polynomial |
-| Cluster contraction | Sec 4.5 | cluster_factorization; construct local factors and finite local assignment cursors; show truncationCorrect |
-| Ownership | Sec 4.5 | low_coordinate_exists, owner_sound, owner_complete, owned_coefficients_exact, counting_correct; canonical coefficient accumulation |
-| Cost | Sec 4.6, Remark 9 | lowSubsets_monotone, monomial_box_card, advice_candidates_bound, partial_candidates_bound, fixed_rate_loop_envelope; prove actual loop counts, bit widths and integer-operation charges |
-| Reduction | Lemma 10 | implication_cycle_equal, lemma10_occurrence_reduction; implement occurrence indexing, implication cycles, unused-variable multiplier |
+| RIR combinatorics | Thm 8 | weight_layer_length_eq_choose, addresses_length_eq_central_choose, hintKeys_length_eq_choosePrefix, two_pow_le_width_mul_central_choose |
+| RIR parameter selection | Thm 8 | relativeDistanceCutoff_lt_and_distance_bound, advice_bit_budget_eventually, compactBudgetOK_eq_budgetOK, exists_admitted_retrieval_parameters, findAdmittedHalfWidth_sound, findAdmittedHalfWidth_complete; implement a computable sufficient search bound |
+| Linear operators | Def 7, Thm 8 | hintAt_add, hintAt_mul, decodeTable_add, decodeTable_mul; explicit integer coefficients and rational scalar extension |
+| Address placement | Thm 6 | edges_length_le_three_mul_variables, exists_balanced_placement_builder; implement cyclic assignment and reader-type bucketing |
+| Embedding | Thm 6 | exists_unique_compatible_copy_colors, exists_capacity_bounded_embedding_builder, slotValue_locate_eq_assignment, slotValue_nonneg_le_one_of_binary; implement exact capacity, injection, padding, and zero-fill |
+| GIR locality | Def 5 | reader_variable_distance_le_of_distant_slots, variable_color_eq_reader_or_target_of_same_copy; construct actual scheme from the RIR tables and decoder; prove both advice and decoder support |
+| Advice budget | Thm 6 | total_advice_bits_le_budget_of_copy_capacity, exists_two_local_GIR_builder; finite small-instance branch, explicit constants, actual advice codec |
+| Weighted count | Sec 4.1–4.3 | sum_advice_fibre_counts_eq_referenceCount, exists_supported_multilinear_predicate_factors, restrict_and_restrictOther_binary, hint_eq_restrict_add_restrictOther, indicator_add_eq_sum_product_indicators, hint_restrictOther_local_of_two_cluster_support |
+| Marking and splitting | Sec 4.2, 4.4 | markedInput_one_eq_decode, markedInput_eq_local_add_marked_remote, localInput_depends_on_reader_cluster, remoteInput_depends_on_target_cluster; implement incidence-subset expansion (Claim 2, Fact 3) and actual marked polynomial |
+| Cluster contraction | Sec 4.5 | sum_assignment_products_eq_product_cluster_sums; construct local factors and finite local assignment cursors; show truncationCorrect |
+| Ownership | Sec 4.5 | exists_coordinate_le_of_totalDegree_lt, coordinate_le_of_owner_eq_some, exists_owner_of_coordinate_le, owned_coeff_eq_marked_coeff, run_eq_referenceCount_of_pipeline_contracts; canonical coefficient accumulation |
+| Cost | Sec 4.6, Remark 9 | lowSubsets_mono, monomial_box_size_eq_pow, adviceCandidates_length_le_pow_bits, partialCandidates_length_le_pow_bits, exists_fixed_parameters_for_exponential_rate_bound; prove actual loop counts, bit widths and integer-operation charges |
+| Reduction | Lemma 10 | assignment_constant_of_cyclic_implications, exists_count_preserving_occurrence_reduction; implement occurrence indexing, implication cycles, unused-variable multiplier |
 | Final integration | Thm 1, Cors 11–12 | instantiate exactCounter and uniformBitBound for one actual program and trace, bridge to existing CNF semantics and disjoint DFS, then qualify Rust refinement |
 
 ## Important choices and gaps

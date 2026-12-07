@@ -1,0 +1,45 @@
+{
+  "schema": "gir-contract-manifest/v1",
+  "status": "candidate_not_frozen",
+  "source_commit": "aca4fa5677222e72390e27032d48c9a36f89966d",
+  "lean": {
+    "version": "4.34.1",
+    "commit": "5045d0056413266e57c625dcd7c365b10e377c52",
+    "imports": [
+      "Init"
+    ]
+  },
+  "files": [
+    {
+      "path": "eth/contracts/gir/v1/FrozenContract.lean",
+      "git_blob_sha1": "13e88b9cd33f88bb25296cd872b37494f2ecb2eb"
+    }
+  ],
+  "contract": "GIR.Contract.V1.Accepts",
+  "required_declarations": {
+    "program": "GIR.Implementation.theMachine",
+    "proof": "GIR.Implementation.theMachine_correct",
+    "leaf": "GIR.Implementation.theLeaf",
+    "leaf_proof": "GIR.Implementation.theLeaf_correct"
+  },
+  "allowed_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "program_artifact": {
+    "format": "one ASCII 0/1 character per symbol in encodeProgram, no newline",
+    "sha256": null,
+    "status": "not_implemented"
+  },
+  "qualification": {
+    "human_review": false,
+    "pinned_elaboration": false,
+    "independent_replay": false,
+    "artifact_identity": false
+  },
+  "approval": {
+    "trusted_commit": null,
+    "policy": "Human-approved contract and checker commit must be pinned outside worker-controlled branches; changing both file and manifest is not authorization."
+  }
+}

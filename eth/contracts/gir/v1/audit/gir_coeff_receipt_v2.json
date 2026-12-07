@@ -1,0 +1,78 @@
+{
+  "original_cases": 40,
+  "original_totals": {
+    "etas": 598,
+    "copies": 89,
+    "remote_terms": 52,
+    "axes_with_two_clusters": 93,
+    "decoder_checks": 1320,
+    "reference_nonzero_coefficients": 223,
+    "negative_coefficients": 71,
+    "axis_comparisons": 1820,
+    "masks": 17937,
+    "nonzero_remote_masks": 311,
+    "owned_comparisons": 598,
+    "nonempty_owned_axes": 126,
+    "nonfirst_owned_axes": 5,
+    "direct_sat_checks": 40,
+    "count": 121
+  },
+  "targeted_cases": 2000,
+  "targeted_totals": {
+    "etas": 6000,
+    "copies": 2000,
+    "remote_terms": 4000,
+    "axes_with_two_clusters": 4000,
+    "decoder_checks": 16000,
+    "reference_nonzero_coefficients": 8494,
+    "negative_coefficients": 3512,
+    "axis_comparisons": 24000,
+    "masks": 84000,
+    "nonzero_remote_masks": 12012,
+    "owned_comparisons": 6000,
+    "nonempty_owned_axes": 6000,
+    "nonfirst_owned_axes": 2000,
+    "direct_sat_checks": 2000,
+    "count": 2000
+  },
+  "nonfirst_example_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "mutations": {
+    "degree": {
+      "case": 0,
+      "failure": "(('degree', 1, 1, {(0, 2, 1, 0): -1}),)"
+    },
+    "cluster": {
+      "case": 0,
+      "failure": "(('axis', ((1,),), 1, {(0, 0, 0, 0): 2}, {(0, 0, 0, 0): 2, (0, 1, 1, 0): -2}),)"
+    },
+    "tie": {
+      "case": 0,
+      "failure": "(('owned', ((1,),), {(0, 0, 0, 0): 8, (0, 1, 1, 0): -8}, {(0, 0, 0, 0): 2, (0, 1, 1, 0): -2}),)"
+    },
+    "strict": {
+      "case": 3,
+      "failure": "(('owned', ((1,),), {}, {(0, 0, 0, 0): 1}),)"
+    }
+  }
+}

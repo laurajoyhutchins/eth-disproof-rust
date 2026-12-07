@@ -1,7 +1,7 @@
 import GirPreparedRetrieval
 
 /-! Candidate finite-size branch for the same geographic counting engine.
-No RIR block is needed: put all variables and readers in color zero and
+No RIR data is needed: put all variables and readers in color zero and
 retrieve every requested variable directly. Pending qualification. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding
@@ -12,7 +12,9 @@ def directPrepared (g k n : Nat) (f : Formula) : Prepared :=
   let p : Placement := ⟨g,k,List.replicate n addr,List.replicate f.length addr,[]⟩
   let ins := f.zipIdx.flatMap fun (row,i) => row.map fun (j,positive) =>
     (⟨(i,j),0,[],positive,[⟨j,1,List.replicate u 0⟩]⟩ : Incidence)
-  ⟨p,[],[],ins,0⟩
+  -- A single empty block preserves the runtime advice index 0.
+  -- Its width is zero, and it stores no hints or data slots.
+  ⟨p,[],[[]],ins,0⟩
 
 /-- Both branches use countPrepared. The direct branch has zero advice,
     all marker degrees zero and cap zero; it is not the test oracle. -/
@@ -29,8 +31,8 @@ def scheduledRun (a b g n : Nat) (f : Formula) : Option Nat :=
     if n < paddingThreshold g k then directRun g k n f
     else admittedRun a b g n f
 
-theorem direct_advice_empty (g k n : Nat) (f : Formula) :
-    (directPrepared g k n f).keys = [] ∧ (directPrepared g k n f).blocks = [] := by
+theorem direct_advice_zero_width (g k n : Nat) (f : Formula) :
+    (directPrepared g k n f).keys = [] ∧ (directPrepared g k n f).blocks = [[]] := by
   exact ⟨rfl,rfl⟩
 
 theorem direct_domains_empty (g k n : Nat) (f : Formula) :
@@ -69,12 +71,15 @@ theorem direct_support (g k n : Nat) (f : Formula) : supportOK (directPrepared g
 
 theorem direct_recover (g k n : Nat) (f : Formula) (i : Incidence)
     (hi : i ∈ (directPrepared g k n f).incidences) (axis : Nat) (x : Nat → Bool) :
-    atOne (linearPart (directPrepared g k n f) [] axis false i x) +
-      atOne (linearPart (directPrepared g k n f) [] axis true i x) =
+    let p := directPrepared g k n f
+    atOne (linearPart p (preparedAdvice p x) axis false i x) +
+      atOne (linearPart p (preparedAdvice p x) axis true i x) =
       (if x i.edge.2 then 1 else 0) := by
   obtain ⟨row,j,b,rfl⟩ := direct_incidence_origin g k n f i hi
+  dsimp only
   rw [linearParts_atOne]
-  cases hx : x j <;> simp [directPrepared,GIR.Linear.constant,signedFold,lookup,weight,hx]
+  cases hx : x j <;>
+    simp [directPrepared,preparedAdvice,hintVector,GIR.Linear.constant,signedFold,lookup,weight,hx]
 
 theorem direct_cluster_bound (g k n C : Nat) (f : Formula) (hn : n ≤ C)
     (axis color : Nat) :
@@ -83,8 +88,17 @@ theorem direct_cluster_bound (g k n C : Nat) (f : Formula) (hn : n ≤ C)
   calc
     _ ≤ (directPrepared g k n f).placement.variables.length := List.countP_le_length
     _ = n := by simp [directPrepared]
-    _ ≤ n/g+C := by omega
+    _ ≤ n/g+C := Nat.le_trans hn (Nat.le_add_left C _)
 
+theorem direct_advice_bits_zero (g k n : Nat) (f : Formula) :
+    (directPrepared g k n f).blocks.length *
+      (directPrepared g k n f).keys.length * packetWidth k = 0 := rfl
+
+theorem direct_advice_actual (g k n : Nat) (f : Formula) (x : Nat → Bool) :
+    preparedAdvice (directPrepared g k n f) x = [[]] := rfl
+
+#print axioms direct_advice_bits_zero
+#print axioms direct_advice_actual
 #print axioms direct_incidence_origin
 #print axioms direct_support
 #print axioms direct_recover
@@ -92,9 +106,14 @@ theorem direct_cluster_bound (g k n C : Nat) (f : Formula) (hn : n ≤ C)
 
 -- Deliberately only small illustrative dimensions; the actual schedule
 -- uses the same uniform geographic width as the large-instance branch.
-#eval directRun 2 1 2 [[(0,true),(1,true)]]
-#eval directRun 2 1 1 [[]]
-#eval directRun 2 1 2 []
-#eval directRun 2 1 2 [[(0,true)],[(0,false)]]
+#eval do
+  let cases : List (Nat × Formula × Nat) :=
+    [(2,[[(0,true),(1,true)]],3),(1,[[]],0),(2,[],4),(2,[[(0,true)],[(0,false)]],0)]
+  for (n,f,expected) in cases do
+    if directRun 2 1 n f != some expected then
+      throw (IO.userError "directRun differential fixture failed")
+  if directRun 2 1 1 [[(0,true),(0,false)]] != none then
+    throw (IO.userError "directRun invalid-graph refusal failed")
+  IO.println "four direct counting fixtures and one invalid-graph refusal passed"
 
 end GIR.Counting

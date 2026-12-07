@@ -111,7 +111,8 @@ theorem ofProducedRun_eq (s : LeafHeadSetupProgram.Native.Inputs)
     (hp : LeafRingSetupProgram.Produced m hd M cache half e)
     (hfield : s.Q < 3^(m.val 34)) :
     ofProducedRun s m hd M cache half =
-      ofParameters (SourceBank.Parameters.ofProduced s words hc m ht hd M cache half e hp hfield) := by
+      ofParameters (SourceBank.Parameters.ofProduced s words hc m ht hd M cache half e hp hfield) :=
+  by
   unfold ofProducedRun SourceBank.Parameters.ofProduced
   exact ofInputsRun_eq _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 
@@ -157,6 +158,35 @@ theorem rowRun_eq {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
     rowRun (ofParameters p) ps P ambient factor literal owner =
       QueryStreamConstructiveLeaf.sourceRowCodeRun p ps P ambient factor literal owner := rfl
 
+/-- The runtime uses the exact source-row polynomial and therefore inherits
+the already qualified reference correctness result. -/
+theorem rowRun_correct {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) :
+    (mapCode p.ops.decode (rowRun (ofParameters p) ps P ambient factor literal owner)).denote =
+      LayoutSourceRowsProgram.sourceRowFamily ps ambient factor literal
+        (LayoutSourceRowsProgram.totalPackedSource p P) owner := by
+  rw [rowRun_eq]
+  exact QueryStreamConstructiveLeaf.sourceRowCodeRun_correct p ps P ambient factor literal owner
+
+/-- Materialize the same R+1 coefficient words as the verified evaluator. -/
+def coefficientRun {r Q d : ℕ} (p : Runtime r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) :
+    List (DensePolynomialProgram.Coeff (baseWidth 3 p.t) d) :=
+  let ops := RingProgram.modelProgram p.t p.model p.modulus p.cache
+  let coefficients :=
+    (compileCodeProgram ops (rowRun p ps P ambient factor literal owner)).1
+  List.ofFn (fun i : Fin (p.R+1) => (readProgram ops.zeroRun.1 coefficients i.val).1)
+
+theorem coefficientRun_eq {r Q d : ℕ} (p : SourceBank.Parameters r Q d)
+    (ps : List (ℕ × ℕ)) (P : PackingData (Fin ps.length) (UniversalType r Q 1))
+    (ambient factor literal owner : ℕ) :
+    coefficientRun (ofParameters p) ps P ambient factor literal owner =
+      QueryStreamConstructiveLeaf.coefficientRowRun p ps P ambient factor literal owner := rfl
+
+#print axioms rowRun_correct
+#print axioms coefficientRun_eq
 #print axioms integerWordRun_correct
 #print axioms integerWordRun_eq_represent
 #print axioms ofInputsRun_eq

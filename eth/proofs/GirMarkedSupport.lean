@@ -109,14 +109,14 @@ private theorem nat_sum_zero (xs : List α) : (xs.map fun _ => (0 : Nat)).sum = 
 
 private theorem nat_sum_single (keys : List Nat) (a v : Nat)
     (hn : keys.Nodup) (hm : a ∈ keys) :
-    (keys.map fun k => if a == k then v else 0).sum = v := by
+    (keys.map fun k => if a = k then v else 0).sum = v := by
   induction keys with
   | nil => simp at hm
   | cons k ks ih =>
     have hh := List.nodup_cons.mp hn
     rcases List.mem_cons.mp hm with he | ht
     · subst k
-      have hz : (ks.map fun k => if a == k then v else 0) =
+      have hz : (ks.map fun k => if a = k then v else 0) =
           ks.map (fun _ => (0 : Nat)) := by
         apply List.map_congr_left
         intro k hk
@@ -140,7 +140,8 @@ theorem grouped_budget (xs : List α) (keys : List Nat) (key w : α → Nat)
       apply List.map_congr_left
       intro k _
       by_cases h : key x = k <;> simp [h]
-    rw [he,nat_sum_add,nat_sum_single keys (key x) (w x) hn (hc x (by simp)),
+    rw [he,nat_sum_add,show (keys.map fun k => if key x == k then w x else 0).sum = w x from by
+        simpa only [beq_iff_eq] using nat_sum_single keys (key x) (w x) hn (hc x (by simp)),
       ih (fun y hy => hc y (by simp [hy]))]
     rfl
 

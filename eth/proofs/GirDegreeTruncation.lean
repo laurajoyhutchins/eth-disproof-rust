@@ -40,7 +40,7 @@ theorem supported_add (P : Exponent → Prop) (p q : Poly)
   | cons t ts ih =>
     rcases t with ⟨e,c⟩
     simp only [List.foldl_cons]
-    exact ih _ (supported_insert P e c p (hq _ (by simp)) hp)
+    exact ih _ (supported_insert P e c p (hq (e,c) (by simp)) hp)
       (fun t ht => hq t (by simp [ht]))
 
 theorem supported_neg (P : Exponent → Prop) (p : Poly)
@@ -65,7 +65,7 @@ private theorem supported_mulRow (P Q R : Exponent → Prop) (e : Exponent)
     rcases t with ⟨f,v⟩
     simp only [List.foldl_cons]
     exact ih _ (fun t ht => hq t (by simp [ht]))
-      (supported_insert R _ _ _ (h e f he (hq _ (by simp))) ha)
+      (supported_insert R _ _ _ (h e f he (hq (f,v) (by simp))) ha)
 
 theorem supported_mul (P Q R : Exponent → Prop) (p q : Poly)
     (hp : Supported P p) (hq : Supported Q q)
@@ -80,7 +80,7 @@ theorem supported_mul (P Q R : Exponent → Prop) (p q : Poly)
       rcases t with ⟨e,c⟩
       simp only [List.foldl_cons]
       exact ih _ (fun t ht => hp t (by simp [ht]))
-        (supported_mulRow P Q R e c q acc (hp _ (by simp)) hq ha h)
+        (supported_mulRow P Q R e c q acc (hp (e,c) (by simp)) hq ha h)
   exact aux p [] hp (by intro t ht; simp at ht)
 
 /-- A graded support property composes over actual products, even when
@@ -170,7 +170,7 @@ theorem upper_product (u : Nat) (xs : List α) (f : α → Poly) (b : α → Nat
     (h : ∀ x ∈ xs, Supported (Upper u (b x)) (f x)) :
     Supported (Upper u ((xs.map b).sum)) (product u (xs.map f)) :=
   supported_product (Upper u) u
-    ⟨by simp,by rw [GIR.IndexedBlocks.sum_replicate_zero]⟩ (upper_add u) xs f b h
+    ⟨by simp,by rw [GIR.IndexedBlocks.sum_replicate_zero]; exact Nat.le_refl 0⟩ (upper_add u) xs f b h
 
 theorem terms_width (p : Prepared) (cap : Nat) (hs : supportOK p cap = true)
     (i : Incidence) (hi : i ∈ p.incidences) (t : LinearTerm) (ht : t ∈ i.terms) :
@@ -201,14 +201,14 @@ theorem linearPart_lower (p : Prepared) (cap : Nat) (hs : supportOK p cap = true
         have hr := beq_iff_eq.mp (Bool.and_eq_true_iff.mp hh).1
         apply supported_insert _ _ _ _ _ hac
         refine ⟨terms_width p cap hs i hi t (ht t (by simp)),?_⟩
-        cases remote <;> simp_all
+        cases remote <;> simp_all <;> omega
       · exact hac
   unfold linearPart
   dsimp only
   apply aux _ _ (fun _ ht => ht)
   cases hr : remote
   · apply supported_scalar
-    exact ⟨by simp,by simp [P,hr]⟩
+    exact ⟨by simp,by simp [hr]⟩
   · change Supported P (scalar (2*p.placement.k) 0)
     simp [scalar,insertTerm,Supported]
 
@@ -231,7 +231,7 @@ theorem clausePart_lower (p : Prepared) (cap : Nat) (hs : supportOK p cap = true
   let u := 2*p.placement.k
   let P := Lower u axis 0
   let ins := selected.filter (fun e => e.1.edge.1 == row)
-  let f := fun (i,b) =>
+  let f : Incidence × Bool → Poly := fun (i,b) =>
     if b then scalar u (if i.positive then -1 else 1) else
       let l := linearPart p eta axis false i x
       if i.positive then add (scalar u 1) (neg l) else l
@@ -314,7 +314,7 @@ private theorem remote_zip_weight (xs : List α) (w : Mask) (hl : xs.length = w.
     | nil => simp at hl
     | cons b w =>
       have hh := ih w (by simpa using hl)
-      cases b <;> simp [List.filter_cons,weight,hh]
+      cases b <;> simp [weight,hh,Nat.add_comm]
 
 /-- Every true selection bit is assigned to exactly one valid color. -/
 theorem remoteSlots_partition (p : Prepared) (n m : Nat) (h : FiniteLocality p n m)
@@ -341,7 +341,7 @@ theorem remoteSlots_partition (p : Prepared) (n m : Nat) (h : FiniteLocality p n
     apply List.map_congr_left
     intro c _
     unfold remoteSlots
-    rw [← List.length_filter]
+    rw [List.countP_eq_length_filter]
     rw [List.filter_filter]
     rfl
   rw [he,hp]
@@ -375,7 +375,7 @@ theorem omitted_selection_zero (p : Prepared) (n m cap : Nat)
       (fun (e,_) => owner cap e == some axis) = [] := by
     apply List.filter_eq_nil_iff.mpr
     rintro ⟨e,c⟩ ht
-    have hdeg := (hb (e,c) ht).2
+    have hdeg : weight selection ≤ e[axis]! := (hb (e,c) ht).2
     have hn : owner cap e ≠ some axis := by
       intro hh
       have hc := (owner_some_spec cap e axis hh).2.1

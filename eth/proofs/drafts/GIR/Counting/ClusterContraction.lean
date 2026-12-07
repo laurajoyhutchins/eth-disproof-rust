@@ -28,14 +28,24 @@ theorem sum_assignment_products_eq_product_cluster_sums {G : Graph} {g u : Nat} 
 /-- Unimplemented fast contraction boundary. Unlike the former pipeline,
     neither the reference polynomial, ownership nor final count is a field. -/
 structure ContractionCandidate (P : Problem) (g u : Nat) (S : Scheme P.graph g u) where
-  adviceCandidates : List (Fin S.r → Fin S.hlen → Int)
-  partialCandidates : Fin u → List (Fin S.r → Fin S.hlen → Int)
   truncated : (Fin S.r → Fin S.hlen → Int) → Fin u → Nat → Polynomial u
+
+/-- The candidate's only open computational stage is coordinate contraction.
+    Advice enumeration is shared executable code. -/
+def ContractionCandidate.adviceCandidates {P : Problem} {g u : Nat}
+    {S : Scheme P.graph g u} (_A : ContractionCandidate P g u S) :
+    List (Fin S.r → Fin S.hlen → Int) := enumerateAdvice S
+
+/-- Partial advice is drawn from the same finite packet universe. Restriction
+    preserves binary assignments; the convolution rejects incompatible pairs. -/
+def ContractionCandidate.partialCandidates {P : Problem} {g u : Nat}
+    {S : Scheme P.graph g u} (_A : ContractionCandidate P g u S) (_a : Fin u) :
+    List (Fin S.r → Fin S.hlen → Int) := enumerateAdvice S
 
 def truncationCorrect {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
     (A : ContractionCandidate P g u S) (κ : Nat) : Prop :=
   ∀ eta ∈ A.adviceCandidates, ∀ a v,
     coeff (A.truncated eta a κ) v =
-      if v a ≤ κ then coeff (markedReferencePolynomial S eta) v else 0
+      if v a ≤ κ then coeff (markedReferencePolynomial (P := P) S eta) v else 0
 
 end GIR.ProofObligations

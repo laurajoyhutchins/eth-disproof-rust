@@ -59,6 +59,10 @@ the pinned SAT representation and disjoint sparsifier. General #SAT and Rust
 refinement are not established. The fixed-rate envelope is not a runtime
 theorem. No new theorem is claimed to be proved.
 
+The contraction interface has only a truncated-polynomial callback. Both
+full and partial advice candidates come from the concrete canonical packet
+enumerator, and the algorithm computes ownership and signed totals itself.
+
 ## Replay
 
 Restore the pinned Lean 4.34.1 environment. Compile the four existing RIR

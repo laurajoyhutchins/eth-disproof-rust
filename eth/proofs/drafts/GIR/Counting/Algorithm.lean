@@ -25,18 +25,18 @@ def run {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
 theorem owned_coeff_eq_marked_coeff {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
     (A : ContractionCandidate P g u S) (κ : Nat) (hu : 0 < u)
     (hd : ∀ eta ∈ A.adviceCandidates, ∀ v,
-      coeff (markedReferencePolynomial S eta) v ≠ 0 → totalDegree v < u*(κ+1))
+      coeff (markedReferencePolynomial (P := P) S eta) v ≠ 0 → totalDegree v < u*(κ+1))
     (ht : truncationCorrect A κ) (eta : Fin S.r → Fin S.hlen → Int)
     (he : eta ∈ A.adviceCandidates) (v : Exponent u) :
-    coeff (owned A eta κ) v = coeff (markedReferencePolynomial S eta) v := by
+    coeff (owned A eta κ) v = coeff (markedReferencePolynomial (P := P) S eta) v := by
   sorry
 
 theorem run_eq_some_referenceCount {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
     (A : ContractionCandidate P g u S) (κ : Nat) (hu : 0 < u)
-    (ha : adviceComplete (S := S) A.adviceCandidates)
+    (ha : HasAdviceCodec S)
     (hl : predicateLocal P) (he : HasExactRetrieval S)
     (hd : ∀ eta ∈ A.adviceCandidates, ∀ v,
-      coeff (markedReferencePolynomial S eta) v ≠ 0 → totalDegree v < u*(κ+1))
+      coeff (markedReferencePolynomial (P := P) S eta) v ≠ 0 → totalDegree v < u*(κ+1))
     (ht : truncationCorrect A κ) :
     run A κ = some (referenceCount P) := by
   sorry

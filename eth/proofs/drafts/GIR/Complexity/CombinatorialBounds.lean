@@ -24,28 +24,15 @@ theorem monomial_box_size_eq_pow (u n : Nat) :
   sorry
 
 theorem adviceCandidates_length_le_pow_bits {P : Problem} {g u : Nat}
-    {S : Scheme P.graph g u} (A : ContractionCandidate P g u S)
-    (hn : A.adviceCandidates.Nodup)
-    (hc : ∀ eta ∈ A.adviceCandidates, ∀ c : Fin S.r,
-      ∃ x : Assignment P.graph, binary x ∧ eta c = S.hint c x)
-    (he : ∀ c x, binary x → (S.encode (S.hint c x)).length = S.b)
-    (hi : ∀ c c' x y, binary x → binary y →
-      S.encode (S.hint c x) = S.encode (S.hint c' y) →
-      S.hint c x = S.hint c' y) :
-    A.adviceCandidates.length ≤ 2^(S.r*S.b) := by
-  sorry
+    {S : Scheme P.graph g u} (A : ContractionCandidate P g u S) :
+    A.adviceCandidates.length ≤ 2^(S.r*S.b) :=
+  enumerateAdvice_length_le_pow_bits S
 
 theorem partialCandidates_length_le_pow_bits {P : Problem} {g u : Nat}
-    {S : Scheme P.graph g u} (A : ContractionCandidate P g u S) (a : Fin u)
-    (hn : (A.partialCandidates a).Nodup)
-    (hc : ∀ eta ∈ A.partialCandidates a, ∀ c : Fin S.r,
-      ∃ x : Assignment P.graph, binary x ∧ eta c = S.hint c x)
-    (he : ∀ c x, binary x → (S.encode (S.hint c x)).length = S.b)
-    (hi : ∀ c c' x y, binary x → binary y →
-      S.encode (S.hint c x) = S.encode (S.hint c' y) →
-      S.hint c x = S.hint c' y) :
-    (A.partialCandidates a).length ≤ 2^(S.r*S.b) := by
-  sorry
+    {S : Scheme P.graph g u} (A : ContractionCandidate P g u S) (a : Fin u) :
+    (A.partialCandidates a).length ≤ 2^(S.r*S.b) :=
+  enumerateAdvice_length_le_pow_bits S
+
 structure FiniteParameters where
   g : Nat
   u : Nat

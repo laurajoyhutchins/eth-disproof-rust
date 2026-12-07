@@ -36,9 +36,13 @@ theorem enumerateAdvice_length_le_pow_bits {G : Graph} {g u : Nat} (S : Scheme G
     (enumerateAdvice S).length ≤ 2^(S.r*S.b) := by
   sorry
 
-def adviceComplete {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
+def adviceComplete {G : Graph} {g u : Nat} {S : Scheme G g u}
     (candidates : List (Fin S.r → Fin S.hlen → Int)) : Prop :=
   candidates.Nodup ∧ ∀ x, binary x → (fun c => S.hint c x) ∈ candidates
+
+theorem enumerateAdvice_complete {G : Graph} {g u : Nat} (S : Scheme G g u)
+    (h : HasAdviceCodec S) : adviceComplete (S := S) (enumerateAdvice S) := by
+  sorry
 
 theorem sum_advice_fibre_counts_eq_referenceCount {P : Problem} {g u : Nat}
     {S : Scheme P.graph g u} (candidates : List (Fin S.r → Fin S.hlen → Int))

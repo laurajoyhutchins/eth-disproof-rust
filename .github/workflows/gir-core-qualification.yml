@@ -42,7 +42,7 @@ jobs:
           cd eth/proofs
           out=$(mktemp -d)
           export LEAN_PATH="$out"
-          for m in QueryStreamFixedBlocks GirRobustRetrieval GirRobustRetrievalTable GirRobustRetrievalPacket GirBinomial GirAdviceBound GirEmbedding GirLinear GirGeographicCount GirContraction GirPlacementBalance GirIncidenceBalance GirPlacementAdmission GirPreparedSupport GirOccupiedLookup GirIndexedBlocks GirPreparedRetrieval GirSmallInstance GirAdviceContract GirOccupiedCodec GirUnifiedScheme GirSchemeCorrespondence GirCoefficientAlgebra GirClusterExpansion GirLocalAssignments GirConcreteLocality GirAdviceFibres GirAdviceEnumeration GirAssignmentEnumeration GirGlobalContraction GirMaskOwnership GirDegreeTruncation; do
+          for m in QueryStreamFixedBlocks GirRobustRetrieval GirRobustRetrievalTable GirRobustRetrievalPacket GirBinomial GirAdviceBound GirEmbedding GirLinear GirGeographicCount GirContraction GirPlacementBalance GirIncidenceBalance GirPlacementAdmission GirPreparedSupport GirOccupiedLookup GirIndexedBlocks GirPreparedRetrieval GirSmallInstance GirAdviceContract GirOccupiedCodec GirUnifiedScheme GirSchemeCorrespondence GirCoefficientAlgebra GirClusterExpansion GirLocalAssignments GirConcreteLocality GirAdviceFibres GirAdviceEnumeration GirAssignmentEnumeration GirGlobalContraction GirMaskOwnership GirDegreeTruncation GirMarkedSupport; do
             echo "::group::$m"
             git hash-object "$m.lean"
             lean -o "$out/$(basename "$m").olean" "$m.lean" > "$out/log" 2>&1 || { cat "$out/log"; exit 1; }

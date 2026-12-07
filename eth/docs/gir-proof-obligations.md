@@ -32,8 +32,8 @@ environment; additional coefficient and LinearMap refinement lemmas remain.
 ## Construction-first changes
 
 - Explicit parameter candidate and admission obligation, no classical choice.
-  The conservative half-width 32*q^5 is an unproved candidate, justified
-  provisionally by a Chernoff tail estimate and polynomial bound on exp.
+  The parameter adapter now imports the verified GirAdviceBound from #530.
+  It uses k=64*q^2*(floor(log2 q)+1) and the exact cutoff.
 - Concrete cyclic placement and reader-type rank; separate balance bounds.
 - Explicit inverse of the RIR coordinate swap.
 - Independent named scheme predicates bundled by a Prop structure.
@@ -57,7 +57,8 @@ actual bit widths, allocation, operational cost and a constructive uniform
 parameter schedule. The core CNF and graph scaffolds still need bridges to
 the pinned SAT representation and disjoint sparsifier. General #SAT and Rust
 refinement are not established. The fixed-rate envelope is not a runtime
-theorem. No new theorem is claimed to be proved.
+theorem. The original draft obligations remain unqualified except the nine parameter
+adapter theorems listed below.
 
 The contraction interface has only a truncated-polynomial callback. Both
 full and partial advice candidates come from the concrete canonical packet
@@ -76,3 +77,47 @@ must be discharged before qualification.
 No Lean elaboration was performed for this refactoring. Treat all new
 definitions and statements as candidates until the pinned compiler checks
 them. Do not import this root into production or claim an ETH result.
+
+
+## Reconciliation with merged #530 and active implementations
+
+Main at `88fb2d2fba55b87c40fba0270cf9ab9ea200d5ae` provides GirBinomial and GirAdviceBound.
+This draft no longer computes a separate Pascal row or proposes an
+unproved parameter schedule. choose/choosePrefix call statsRun; the
+compact checker and explicit selector reuse the qualified implementations.
+
+Locally compiled the updated Parameters.lean against the exact #530
+modules using Lean 4.34.1. Git blob:
+`437e88ee2d4529029c491585d56b546b95c57cbb`.
+Nine formerly stubbed statements now print only standard Lean axioms
+(propext, Classical.choice, Quot.sound), not sorryAx:
+
+- weight_layer_length_eq_choose
+- addresses_length_eq_central_choose
+- hintKeys_length_eq_choosePrefix
+- compactBudgetOK_eq_budgetOK
+- relativeDistanceCutoff_lt_and_distance_bound
+- exists_admitted_retrieval_parameters
+- findAdmittedHalfWidth_sound
+- findAdmittedHalfWidth_complete
+- selectParameters_admitted
+
+Two original stubs in this module remain: the central binomial lower
+bound and the stronger eventual advice bound for every sufficiently
+large k. The explicit constructive selector does not rely on either.
+The bounded minimizer still uses a materialized range; it is optional,
+not part of the guaranteed parameter path.
+
+Replay with GirBinomial and GirAdviceBound appended to the preceding
+verified RIR dependency list. Only this updated draft parameter module
+was elaborated in the reconciliation; the rest of the draft root was not.
+
+Coordinate the remaining proof work with #531 (concrete geographic
+counting prototype, locally checked modules) and #532 (conditional
+shared sparsifier/contraction adapter). These are implementation candidates,
+not completed proofs of the draft contracts. Reuse their executable
+definitions when discharging the obligations; do not create a third
+independent implementation. The actual coefficient-level correctness,
+universal placement/advice admission, copy overhead, occurrence bijection,
+uniform bit costs and native refinement remain open. Keep #529 isolated
+and draft until every required proof is qualified.

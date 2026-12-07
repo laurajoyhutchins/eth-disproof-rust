@@ -1,44 +1,34 @@
-import GirRobustRetrievalPacket
+import GirAdviceBound
 
-/-! Draft GIR proof obligations. Unqualified; never import into production. -/
+/-! Draft GIR proof obligations. The parameter adapter reuses qualified
+main modules; two stronger auxiliary statements remain unqualified. -/
 set_option autoImplicit false
 
 namespace GIR.ProofObligations
 open GIR.RobustRetrieval
 
-def pascalRow : Nat → List Nat
-  | 0 => [1]
-  | n+1 =>
-    let row := pascalRow n
-    List.zipWith (· + ·) (0 :: row) (row ++ [0])
+-- Retain the draft interface, not a second Pascal implementation.
+def choose (n j : Nat) : Nat := (statsRun n j).1
 
-def choose (n j : Nat) : Nat := (pascalRow n)[j]?.getD 0
+def choosePrefix (n d : Nat) : Nat := (statsRun n d).2
 
-def choosePrefix (n d : Nat) : Nat :=
-  (List.range (d+1)).foldl (fun acc j => acc + choose n j) 0
-
-def compactBudgetOK (k d p q : Nat) : Bool :=
-  decide (0 < k ∧ 0 < p ∧ 2*p < q ∧ d < k ∧
-    q * (choosePrefix (2*k) d * packetWidth k) ≤ p * choose (2*k) k ∧
-    (q-p)*k ≤ q*(d+1))
+abbrev compactBudgetOK := GIR.RobustRetrieval.compactBudgetOK
 
 def relativeDistanceCutoff (k p q : Nat) : Nat := k - (p*k/q) - 1
 
 theorem weight_layer_length_eq_choose (n j : Nat) :
     ((words n).filter (fun s => weight s == j)).length = choose n j := by
-  sorry
+  rw [choose, statsRun_correct, weight_filter_length]
 
 theorem addresses_length_eq_central_choose (k : Nat) :
-    (addresses k).length = choose (2*k) k := by
-  sorry
+    (addresses k).length = choose (2*k) k := weight_layer_length_eq_choose _ _
 
 theorem hintKeys_length_eq_choosePrefix (n d : Nat) :
     (hintKeys n d).length = choosePrefix n d := by
-  sorry
+  rw [choosePrefix, statsRun_correct, hintKeys_length]
 
 theorem compactBudgetOK_eq_budgetOK (k d p q : Nat) :
-    compactBudgetOK k d p q = budgetOK k d p q := by
-  sorry
+    compactBudgetOK k d p q = budgetOK k d p q := compactBudgetOK_eq _ _ _ _
 
 theorem two_pow_le_width_mul_central_choose (k : Nat) :
     2^(2*k) ≤ (2*k+1)*choose (2*k) k := by
@@ -48,10 +38,22 @@ theorem relativeDistanceCutoff_lt_and_distance_bound (k p q : Nat)
     (hk : 0 < k) (hp : 0 < p) (hq : 2*p < q) :
     relativeDistanceCutoff k p q < k ∧
     (q-p)*k ≤ q*(relativeDistanceCutoff k p q+1) := by
-  sorry
+  have hq0 : 0 < q := by omega
+  have hdiv : p*k/q < k := (Nat.div_lt_iff_lt_mul hq0).mpr (by
+    rw [Nat.mul_comm k q]
+    exact Nat.mul_lt_mul_of_pos_right (by omega) hk)
+  have hd : relativeDistanceCutoff k p q+1 = k-p*k/q := by
+    unfold relativeDistanceCutoff; omega
+  constructor
+  · unfold relativeDistanceCutoff
+    exact Nat.lt_of_lt_of_le (Nat.sub_lt (Nat.sub_pos_of_lt hdiv) (by decide : 0 < 1))
+      (Nat.sub_le _ _)
+  · rw [hd, Nat.sub_mul, Nat.mul_sub]
+    have h := Nat.div_mul_le_self (p*k) q
+    rw [Nat.mul_comm (p*k/q) q] at h
+    omega
 
--- Integer-only eventual tail bound. Stronger analytic Chernoff estimates
--- can prove this, but the executable selector needs precisely this inequality.
+-- Stronger eventual statement, not required by the verified explicit schedule.
 theorem advice_bit_budget_eventually (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
     ∃ K : Nat, 0 < K ∧ ∀ k : Nat, K ≤ k →
       q * (choosePrefix (2*k) (relativeDistanceCutoff k p q) * packetWidth k)
@@ -59,34 +61,48 @@ theorem advice_bit_budget_eventually (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
   sorry
 
 theorem exists_admitted_retrieval_parameters (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
-    ∃ k : Nat, budgetOK k (relativeDistanceCutoff k p q) p q = true := by
-  sorry
+    ∃ k : Nat, budgetOK k (relativeDistanceCutoff k p q) p q = true :=
+  ⟨universalK q, universal_advice_bound p q hp hq⟩
 
--- A bounded implementation is deliberately exposed as a candidate search:
--- selecting a sufficient bound and proving it sufficient remain separate.
+-- Optional bounded minimization, not needed to construct a valid witness.
 def findAdmittedHalfWidth (p q limit : Nat) : Option Nat :=
   (List.range (limit+1)).find? (fun k => compactBudgetOK k (relativeDistanceCutoff k p q) p q)
 
 theorem findAdmittedHalfWidth_sound (p q limit k : Nat) :
     findAdmittedHalfWidth p q limit = some k →
       budgetOK k (relativeDistanceCutoff k p q) p q = true := by
-  sorry
+  intro h
+  have hh : compactBudgetOK k (relativeDistanceCutoff k p q) p q = true :=
+    List.find?_some (p := fun j => compactBudgetOK j (relativeDistanceCutoff j p q) p q) h
+  exact (compactBudgetOK_eq_budgetOK k (relativeDistanceCutoff k p q) p q) ▸ hh
 
 theorem findAdmittedHalfWidth_complete (p q limit : Nat) :
     (∃ k : Nat, k ≤ limit ∧ budgetOK k (relativeDistanceCutoff k p q) p q = true) →
       ∃ k : Nat, findAdmittedHalfWidth p q limit = some k := by
-  sorry
+  rintro ⟨k,hk,hb⟩
+  cases h : findAdmittedHalfWidth p q limit with
+  | some j => exact ⟨j,rfl⟩
+  | none =>
+    have hf := List.find?_eq_none.mp h k (List.mem_range.mpr (by omega))
+    rw [compactBudgetOK_eq_budgetOK] at hf
+    exact False.elim (hf hb)
 
-/-- Conservative explicit half-width candidate. The Chernoff proof must
-    establish this bound; no search or classical witness is hidden here. -/
-def candidateHalfWidth (q : Nat) : Nat := 32*q^5
+abbrev candidateHalfWidth := universalK
 
-def selectParameters (p q : Nat) : Nat × Nat :=
-  let k := candidateHalfWidth q
-  (k, relativeDistanceCutoff k p q)
+def selectParameters (p q : Nat) : Nat × Nat := (universalK q, universalD p q)
 
 theorem selectParameters_admitted (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
-    budgetOK (selectParameters p q).1 (selectParameters p q).2 p q = true := by
-  sorry
+    budgetOK (selectParameters p q).1 (selectParameters p q).2 p q = true :=
+  universal_advice_bound p q hp hq
+
+#print axioms weight_layer_length_eq_choose
+#print axioms addresses_length_eq_central_choose
+#print axioms hintKeys_length_eq_choosePrefix
+#print axioms compactBudgetOK_eq_budgetOK
+#print axioms relativeDistanceCutoff_lt_and_distance_bound
+#print axioms exists_admitted_retrieval_parameters
+#print axioms findAdmittedHalfWidth_sound
+#print axioms findAdmittedHalfWidth_complete
+#print axioms selectParameters_admitted
 
 end GIR.ProofObligations

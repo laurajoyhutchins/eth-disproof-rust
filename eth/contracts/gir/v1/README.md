@@ -35,9 +35,9 @@ The cost bound uses canonical input length for the polynomial factor and
 ambient variable count for the exponential factor. The unary CNF encoding
 is deliberately elementary and polynomial in n and the ordinary input
 size. No attempt is made to optimize that encoding. Explicitly prove
-encoding injectivity and equivalence with the upstream SAT reference, as
-well as the deterministic uniqueness of successful output and step count,
-before accepting the contract.
+encoding injectivity and equivalence with the upstream SAT reference
+before accepting the contract. Determinism follows from the pinned step
+function; do not introduce a new determinism assumption.
 
 ## Named artifact gate
 
@@ -80,9 +80,12 @@ model. All stacks have Bool alphabet; labels and local state are Fin types.
 This restriction is essential: Mathlib FinTM2 itself requires finiteness of
 the input alphabet only. The canonical halted configuration resets local
 state and empties other stacks. The named program must perform that cleanup
-within its time bound. Inputs outside the canonical encoding are unconstrained.
+within its time bound. Stack top is the head of the list. The field-for-field
+embedding Program.toFinTM2 is part of the reviewed surface. Inputs outside the canonical encoding are unconstrained.
 
-One FinTM2 step runs a fixed statement tree, consisting of bounded local
+The acceptance cost unit is one TM2 step, not a bit operation or a
+physical tape transition. One FinTM2 step runs a fixed statement tree,
+consisting of bounded local
 stack operations and finite-state functions. For a single fixed closed
 program this is constant-factor primitive stack work. Justify polynomial
 simulation on a conventional bit-tape machine by storing the fixed finite
@@ -127,11 +130,11 @@ program hash. Recompute locally with:
 
 ```sh
 git hash-object eth/contracts/gir/v1/FrozenContract.lean
-git show 9de51b364baa31449ccbd570713b6a329418df23:eth/contracts/gir/v1/FrozenContract.lean
+git show aa7e184c3eab28c0e2dbca644314b9c4d5c149d8:eth/contracts/gir/v1/FrozenContract.lean
 sha256sum eth/contracts/gir/v1/FrozenContract.lean
 ```
 
-Before freezing, run pinned Lean elaboration, audit the definitions by
+Before freezing, run pinned Lean elaboration, audit the revision 1 to revision 2/3 definitions diff by
 hand (including the upstream CNF/count bridge and both encodings),
 establish basic operational semantics facts, and publish an independent
 checker replay. Approve a specific commit containing the contract,
@@ -167,3 +170,10 @@ These are required lemmas and fixtures, not newly qualified results.
 
 See [uniformization and composition obligations](UNIFORMIZATION.md) for
 proof-layer requirements; they do not weaken the frozen machine target.
+
+See [compiler specification](COMPILER.md) for the proposed source syntax,
+costed operational semantics, compiled metering and literal overhead exponent.
+[OrientationFixtures.lean](OrientationFixtures.lean) defines candidate echo
+and reverse checks against the actual FinTM2 step; not yet replayed.
+The [coefficient audit](COEFFICIENT-AUDIT.md) records the independent toy
+falsification result and its limitations.

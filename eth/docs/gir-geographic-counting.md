@@ -17,8 +17,8 @@ unchanged and reused by the new definitions.
 | GirLinear.lean | 2111a90978cf6e331de9530d458183aeb831ec29 |
 | GirGeographicCount.lean | 104d884f9a12c6cc7a3ff8ae82f6cfc0a9ca4e87 |
 | GirReduction.lean | 92d839f4375a3c706a8dee0fb195a73d27780d27 |
-| GirContraction.lean | 3454db9f9d0c757294b4c4e1b945d90e8d666f05 |
-| GirGeographicTests.lean | f26e54e62d7b0266d60dbe905ee12fdcf3bec702 |
+| GirContraction.lean | b194f656ed2a76e90ec86b049ea08eb78355a896 |
+| GirGeographicTests.lean | e49a67ca1b8648296dca1ac4c7279e2f255ce231 |
 
 Restored Lean 4.34.1 (5045d0056413266e57c625dcd7c365b10e377c52).
 The first five new modules compiled locally with lean -o; the sixth
@@ -131,3 +131,9 @@ copy overhead; prove full coefficient semantics, low-degree expansion
 and ownership coverage; prove occurrence reduction and transfer the
 existing disjoint counting theorem; implement budget-conscious advice
 generation/rank traversal and prove the actual resource bounds.
+
+Style-only changes after the first run: split one long proof line and add
+a module doc comment to the tests. Rechecked exact local sources; focused
+test output above was emitted on the final comment-only test revision.
+Shared upstream-import adapter: #532, candidate head
+`0a2b170e6c6a7e3d591c9677330b0f59794f8168`.

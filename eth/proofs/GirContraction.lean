@@ -67,7 +67,8 @@ private theorem productFold_atOne (ps : List Poly) (acc : Poly) :
     atOne (ps.foldl mul acc) = atOne acc*(ps.map atOne).prod := by
   induction ps generalizing acc with
   | nil => simp
-  | cons p ps ih => simp only [List.foldl_cons,ih,mul_atOne,List.map_cons,List.prod_cons,Int.mul_assoc]
+  | cons p ps ih =>
+    simp only [List.foldl_cons,ih,mul_atOne,List.map_cons,List.prod_cons,Int.mul_assoc]
 
 theorem product_atOne (u : Nat) (ps : List Poly) :
     atOne (product u ps) = (ps.map atOne).prod := by

@@ -89,3 +89,102 @@ embedding of Theorem 6. The current word enumeration materializes 2^(2k)
 masks and the public-key lookup is linear; the final resource proof must
 charge these operations or qualify improved implementations. No full GIR
 countSAT, end-to-end resource bound, or Rust refinement is claimed.
+
+
+## Compact cardinalities and universal rational advice bound
+
+The finite-parameter admission obligation above is now discharged for every
+rational delta=p/q with 0 < 2p < q, which is the parameter domain used in
+the proof of Theorem 1. The source's RIR address set, hint formula, decoder
+and fixed-width bit encoding are unchanged.
+
+| Module | Exact kernel-checked Git blob | SHA-256 |
+| --- | --- | --- |
+| GirBinomial.lean | 3a509c770cf6aec74185e78ac685b13ce9b14607 | 1044e4493dcac92aac82910e1ce13b58f67baa0666b917843cd0468a6e422039 |
+| GirAdviceBound.lean | 67b81e1c1b938b6ef8532dfdd602e2e7cf1bfafd | 214a9fdce3e243edc37e047e4c1553ec42264908a659883de597ca831f46d46f |
+
+Local qualification: Lean 4.34.1 (5045d0056413266e57c625dcd7c365b10e377c52),
+both new modules compiled with lean -o after the previously admitted
+modules. Seventeen printed theorem dependencies contain only propext,
+Classical.choice, Quot.sound; no sorryAx. Seven new decidable examples
+passed. The four imported local modules' Git blob hashes match main.
+No Mathlib imports were required. Replay the preceding shell recipe
+with GirBinomial and GirAdviceBound appended to the module list.
+
+### Computational contract
+
+- statsRun n j is a tail-position loop performing j consecutive
+  coefficient updates, each using exact integer multiplication and
+  division. The state contains the current coefficient and inclusive sum
+  plus counters, not an address list. statsRun_correct proves correspondence
+  to Pascal coefficients and sums; statsRun_bounds bounds both returned
+  numbers by 2^n. This is not a native allocator or compiled stack bound.
+- databaseSizeRun and adviceSizeRun agree exactly with addresses.length
+  and packetLength, respectively. The old list-based budgetOK remains the
+  reference. compactBudgetOK_eq proves equality of the new compact
+  admission check for all natural parameters. New consumers should call
+  compactBudgetOK and use parametersRun, not evaluate the reference check.
+  The packet generation/decoding stage itself still enumerates addresses;
+  this change removes enumeration from cardinality and parameter admission.
+- Exact recurrence: c_0=1, c_(j+1)=c_j*(n-j)/(j+1).
+  For admitted d<k, compact admission takes k+d updates, with numbers
+  having O(k) coefficient/sum bit widths (the multiplication temporary
+  and rational comparisons also require their operand widths). Not a
+  formal arbitrary-precision native bit-complexity theorem.
+
+### Universal constructive parameter bound
+
+Let a=floor(log2 q)+1, t=32a, m=qt, k=2qm=64q^2a,
+and d=k-floor(pk/q)-1. k is a multiple of q, so the floor is
+handled exactly. For j+1+m<=k, the adjacent-coefficient ratio is
+at least (q+1)/q. The elementary finite Bernoulli inequality gives
+(q+1)^q >= 2q^q; m steps thus give t doublings. Monotonicity up to
+the central coefficient gives 2^t*C(2k,d)<=C(2k,k).
+The prefix has at most (d+1)*C(2k,d) terms by monotonicity.
+budget_polynomial proves q*k*(2k+1)<=2^t using binary-log bounds.
+Combining these inequalities proves the exact packet budget and
+the distance condition without Chernoff or analytic limits.
+
+- universal_budget proves compactBudgetOK k d p q = true.
+- universal_advice_bound connects the same witnesses to budgetOK.
+- universal_packet_bound and parameters_packet_bound bound the
+  actual encoded packet's bit length.
+- parametersRun constructs an admitted parameter record directly;
+  parameters_nonempty proves a positive database length, and
+  parameters_far gives the source distance inequality for every
+  permitted read.
+
+The bound k=O(q^2 log q) is explicit and conservative. For reciprocal
+integer tolerances it has the same order as the paper's sufficient
+k=O(delta^-2 log(1/delta)). For general rational p/q it is governed
+by the denominator, not necessarily by 1/delta alone. A smaller
+positive rational tolerance also implies the requested bounds for a
+larger real tolerance by monotonicity and rational density, but that
+real-valued corollary is not separately formalized in this Lean-core
+module. Rational scalar extension/linearity, the full geographic
+embedding, and the end-to-end counting/resource theorem remain open.
+Do not interpret the guaranteed parameters as practical database sizes.
+
+Actual local Lean evaluator smoke results (not kernel proofs of resource use):
+```lean
+import GirAdviceBound
+open GIR.RobustRetrieval
+#eval (universalK 3, universalD 1 3, compactBudgetOK (universalK 3) (universalD 1 3) 1 3)
+-- (1152, 767, true)
+#eval (universalK 5, universalD 1 5, compactBudgetOK (universalK 5) (universalD 1 5) 1 5)
+-- (4800, 3839, true)
+#eval (universalK 8, universalD 3 8, compactBudgetOK (universalK 8) (universalD 3 8) 3 8)
+-- (16384, 10239, true)
+#eval (Nat.log2 (databaseSizeRun 10000)+1, Nat.log2 (adviceSizeRun 10000 8000)+1)
+-- (19993, 19428)
+```
+The four smoke expressions completed together in 4.79 seconds on the
+local evaluator; process max RSS 1,607,452 KiB includes Lean itself,
+elaboration, imported modules and all four expressions. This is not a
+standalone function allocation measurement and does not qualify the
+end-to-end RIR decoder or GIR algorithm.
+
+Next: use the guaranteed parameters in the 2-local GIR construction.
+Implement explicit linear coefficient operators and the balanced
+incidence placement. Address generation and large public key table
+access still require resource-conscious implementations.

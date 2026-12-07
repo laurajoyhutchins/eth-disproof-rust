@@ -54,7 +54,8 @@ theorem integerHint_two_local (g k n : Nat) (rows : List (List Nat))
       unfold copies at hc
       obtain ⟨key,_,he⟩ := List.mem_map.mp hc
       have h : s ∈ p.slots.filter (fun t => copyKey t == key) := by
-        rw [← he]; simp
+        change s ∈ (place g k n rows).slots.filter (fun t => copyKey t == key)
+        rw [he]; simp
       exact (List.mem_filter.mp h).1
     have he : s.edge ∈ edges rows := by
       rw [← place_edges g k n rows]
@@ -63,7 +64,8 @@ theorem integerHint_two_local (g k n : Nat) (rows : List (List Nat))
     have hlt (v : Address) (h : v.length = 2*k) (hr : ∀ t ∈ v, t < g) :
         v[a]! < g := by
       have hidx : a < v.length := by omega
-      rw [List.getElem!_pos v a hidx]
+      rw [List.getElem!_eq_getElem?_getD,List.getElem?_eq_getElem hidx]
+      simp only [Option.getD_some]
       exact hr _ (List.getElem_mem hidx)
     refine ⟨p.predicates[s.edge.1]![a]!,p.variables[s.edge.2]![a]!,
       hlt _ hcol.2.1 hcol.2.2,hlt _ hcol.1.1 hcol.1.2,?_⟩
@@ -192,6 +194,7 @@ theorem integerDecode_bool (p : Prepared) (eta : Hints) (axis : Nat)
       atOne (linearPart p eta axis false i x) + atOne (linearPart p eta axis true i x) := by
   rw [linearParts_atOne]
   unfold integerDecode
+  congr 1
   congr 1
   apply List.map_congr_left
   intro t _

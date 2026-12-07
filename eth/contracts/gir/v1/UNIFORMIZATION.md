@@ -3,12 +3,14 @@
 ## Success and parameter family
 
 For each internal integer q >= 3, run the same parameterized GIR code.
-Return a tagged result: success(count), refused, or exhausted. Success
-requires actual placementOK, balanceOK, globalBudgetOK and supportOK,
-plus any required retrieval/encoding checks and completed reconstruction.
-Prove conditional exactness on *every* success, independent of any size
-threshold. Nonnegative output alone is not a correctness check.
-The explicit padding threshold proves eventual admission, never soundness.
+Return a tagged result: success(count), refused, or exhausted. Prove
+conditional exactness from structural admission (placementOK, balanceOK,
+supportOK), exact retrieval and completed reconstruction on every success,
+independently of any size or advice-size threshold. Nonnegative output
+alone is not a correctness check. globalBudgetOK is an early-reject
+performance gate of admittedRun, not a soundness premise: summing over
+all advice vectors remains exact even when the budget is exceeded. The
+explicit padding threshold proves eventual budget admission, never soundness.
 Do not run the exponential specification within a GIR candidate.
 
 For fixed q, prove eventual successful execution and an explicit rate

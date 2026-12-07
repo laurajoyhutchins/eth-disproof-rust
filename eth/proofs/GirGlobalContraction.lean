@@ -182,10 +182,11 @@ theorem contract_global (p : Prepared) (n m cap : Nat)
     apply List.map_congr_left
     intro bs hb
     rw [tuple_product_global p n m cap h hs had eta gamma axis ha selection bs hb]
+  simp only [Function.comp_def]
   rw [hh]
   have hp := (assignment_enumeration_perm p n m h axis ha).map (fun w =>
     ownedSum cap axis (globalChecked p eta gamma axis selection (wordAssignment p w)))
-  rw [List.map_map] at hp
+  simp only [List.map_map,Function.comp_def] at hp
   exact perm_int_sum _ _ hp
 
 #print axioms clusterContributions_map
@@ -232,9 +233,9 @@ private theorem checked_product (cs : List α) (test : α → Bool)
   | cons c cs ih =>
     simp only [List.map_cons,List.foldl_cons,List.all_cons]
     cases hc : test c
-    · simp only [hc,Bool.false_and,Bool.false_eq_true,ite_false]
+    · simp only [Bool.false_and,Bool.false_eq_true,ite_false]
       rw [mul_nil_right,fold_mul_zero]
-    · simp only [hc,Bool.true_and,ite_true]
+    · simp only [Bool.true_and,ite_true]
       exact ih _
 
 /-- A rejected cluster annihilates the whole global product; otherwise
@@ -265,5 +266,117 @@ theorem globalChecked_fibre (p : Prepared) (h : AdviceSides p)
 
 #print axioms globalChecked_gate
 #print axioms globalChecked_fibre
+
+
+private theorem int_sum_map_add (xs : List α) (f g : α → Int) :
+    (xs.map fun x => f x + g x).sum = (xs.map f).sum + (xs.map g).sum := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp only [List.map_cons,List.sum_cons,ih]; omega
+
+private theorem int_sum_map_zero (xs : List α) : (xs.map fun _ => (0 : Int)).sum = 0 := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [ih]
+
+/-- Finite Fubini for signed coefficient sums. -/
+theorem int_sum_swap (xs : List α) (ys : List β) (f : α → β → Int) :
+    (xs.map fun x => (ys.map (f x)).sum).sum =
+      (ys.map fun y => (xs.map fun x => f x y).sum).sum := by
+  induction xs with
+  | nil => simp only [List.map_nil,List.sum_nil]; exact (int_sum_map_zero ys).symm
+  | cons x xs ih =>
+    simp only [List.map_cons,List.sum_cons,ih]
+    rw [int_sum_map_add]
+
+theorem int_sum_single [DecidableEq α] (xs : List α) (x : α) (v : Int)
+    (hn : xs.Nodup) (hx : x ∈ xs) :
+    (xs.map fun y => if y = x then v else 0).sum = v := by
+  induction xs with
+  | nil => simp at hx
+  | cons y ys ih =>
+    have h := List.nodup_cons.mp hn
+    rcases List.mem_cons.mp hx with he | ht
+    · subst y
+      have hz : (ys.map fun y => if y = x then v else 0) = ys.map (fun _ => (0 : Int)) := by
+        apply List.map_congr_left
+        intro z hz
+        have he : z ≠ x := fun h' => h.1 (h' ▸ hz)
+        simp [he]
+      simp [hz,int_sum_map_zero]
+    · have hne : y ≠ x := fun he => h.1 (he.symm ▸ ht)
+      simp [hne,ih h.2 ht]
+
+/-- Eliminate both advice enumerations for a fixed global assignment. -/
+theorem advice_sums_at_word (p : Prepared) (h : AdviceSides p)
+    (axis cap : Nat) (ha : axis < 2*p.placement.k) (selection : Mask) (x : Nat → Bool) :
+    ((adviceChoices p).map fun eta => ((adviceChoices p).map fun gamma =>
+      ownedSum cap axis (globalChecked p eta gamma axis selection x)).sum).sum =
+      ownedSum cap axis (globalUnchecked p (preparedAdvice p x) axis selection x) := by
+  let v := ownedSum cap axis (globalUnchecked p (preparedAdvice p x) axis selection x)
+  have he : ((adviceChoices p).map fun eta => ((adviceChoices p).map fun gamma =>
+      ownedSum cap axis (globalChecked p eta gamma axis selection x)).sum) =
+      (adviceChoices p).map (fun eta => if eta = preparedAdvice p x then v else 0) := by
+    apply List.map_congr_left
+    intro eta heta
+    have hg : ((adviceChoices p).map fun gamma =>
+        ownedSum cap axis (globalChecked p eta gamma axis selection x)) =
+        (adviceChoices p).map (fun gamma =>
+          if eta = preparedAdvice p x ∧ gamma = splitAdvice p axis x then v else 0) := by
+      apply List.map_congr_left
+      intro gamma hgamma
+      rw [globalChecked_fibre p h eta gamma heta hgamma axis ha selection x]
+      split
+      · rfl
+      · rfl
+    rw [hg]
+    by_cases hh : eta = preparedAdvice p x
+    · simp only [hh,true_and,ite_true]
+      exact int_sum_single _ _ _ (adviceChoices_nodup p) (splitAdvice_mem p axis x)
+    · simp [hh,int_sum_map_zero]
+  rw [he]
+  exact int_sum_single _ _ _ (adviceChoices_nodup p) (preparedAdvice_mem p x)
+
+/-- Reindex both actual advice domains over global words at fixed axis
+    and selection. No advice compatibility assumption remains. -/
+theorem contract_advice_sum (p : Prepared) (n m cap : Nat)
+    (h : FiniteLocality p n m) (hs : supportOK p cap = true) (had : AdviceSides p)
+    (axis : Nat) (ha : axis < 2*p.placement.k) (selection : Mask) :
+    ((adviceChoices p).map fun eta => ((adviceChoices p).map fun gamma =>
+      contract p eta gamma axis cap selection).sum).sum =
+      ((words p.placement.variables.length).map fun w =>
+        ownedSum cap axis (globalUnchecked p (preparedAdvice p (wordAssignment p w))
+          axis selection (wordAssignment p w))).sum := by
+  let ws := words p.placement.variables.length
+  let v := fun eta gamma w =>
+    ownedSum cap axis (globalChecked p eta gamma axis selection (wordAssignment p w))
+  have he : ((adviceChoices p).map fun eta => ((adviceChoices p).map fun gamma =>
+      contract p eta gamma axis cap selection).sum) =
+      (adviceChoices p).map (fun eta => ((adviceChoices p).map fun gamma =>
+        (ws.map (v eta gamma)).sum).sum) := by
+    apply List.map_congr_left
+    intro eta _
+    congr 1
+    apply List.map_congr_left
+    intro gamma _
+    exact contract_global p n m cap h hs had eta gamma axis ha selection
+  rw [he]
+  have hswap : ((adviceChoices p).map fun eta =>
+      ((adviceChoices p).map fun gamma => (ws.map (v eta gamma)).sum).sum) =
+      (adviceChoices p).map (fun eta =>
+        (ws.map fun w => ((adviceChoices p).map fun gamma => v eta gamma w).sum).sum) := by
+    apply List.map_congr_left
+    intro eta _
+    exact int_sum_swap (adviceChoices p) ws (v eta)
+  rw [hswap,int_sum_swap]
+  apply congrArg List.sum
+  apply List.map_congr_left
+  intro w _
+  exact advice_sums_at_word p had axis cap ha selection (wordAssignment p w)
+
+#print axioms int_sum_swap
+#print axioms int_sum_single
+#print axioms advice_sums_at_word
+#print axioms contract_advice_sum
 
 end GIR.Counting

@@ -1,0 +1,100 @@
+{
+  "schema": "gir-contract-manifest/v1",
+  "status": "candidate_not_frozen",
+  "source_commit": "aa7e184c3eab28c0e2dbca644314b9c4d5c149d8",
+  "lean": {
+    "version": "4.34.1",
+    "commit": "5045d0056413266e57c625dcd7c365b10e377c52",
+    "imports": [
+      "Mathlib.Computability.TuringMachine.Computable"
+    ]
+  },
+  "files": [
+    {
+      "path": "eth/contracts/gir/v1/FrozenContract.lean",
+      "git_blob_sha1": "bd54042d52ac860bbdb40159af1f77576ea04055",
+      "sha256": "3392d789ce6dd8abd6afaccf29155ee5f5cf3bea633ecf766ecbf823cb0ea83f"
+    }
+  ],
+  "contract": "GIR.Contract.V1.Accepts",
+  "required_declarations": {
+    "program": "GIR.Implementation.theMachine",
+    "proof": "GIR.Implementation.theMachine_correct",
+    "leaf": "GIR.Implementation.theLeaf",
+    "leaf_proof": "GIR.Implementation.theLeaf_correct"
+  },
+  "allowed_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "program_artifact": {
+    "format": "pending canonical FinTM2 statement-tree and finite-function truth-table encoding",
+    "sha256": null,
+    "status": "not_implemented"
+  },
+  "qualification": {
+    "human_review": false,
+    "pinned_elaboration": false,
+    "independent_replay": false,
+    "artifact_identity": false
+  },
+  "approval": {
+    "trusted_commit": null,
+    "policy": "Human-approved signed protected tag, CODEOWNERS and rulesets; worker tokens cannot alter approved tag or trusted checker. Not enforced yet."
+  },
+  "candidate_revision": 3,
+  "mathlib": {
+    "revision": "d13f23b723b8a846827a245b89c10fc7d3f11612",
+    "lockfile": "instrumentation/lean-env/lake-manifest.json",
+    "git_blob_sha1": "62669730d6a16d88f4f669026f078ef7802ef6a4",
+    "sha256": "f0536d9484cf10009251fbce1d4f0885717b70093aa22794bb6071ad17844aa3"
+  },
+  "cost_unit": "one Mathlib FinTM2 step (one finite Stmt tree)",
+  "research_evidence": {
+    "pinned_gir_head": "63700e306694c58d52fe6ce73b240fb2ffc93a15",
+    "status": "python_falsification_and_exact_source_lean_fixture_replay_passed",
+    "artifacts": [
+      {
+        "path": "eth/contracts/gir/v1/audit/gir_coeff_audit.py",
+        "sha256": "c4b08e67c9a85db50c8d8f2639f8777513d8a733e554420f702254508be6f2cc",
+        "git_blob_sha1": "0d29392180c9752353fbe69e557c8af34986126b"
+      },
+      {
+        "path": "eth/contracts/gir/v1/audit/gir_coeff_receipt.json",
+        "sha256": "b7408668d73b10c910fa003630e71729b566dbdf51871f06a1e724de389db00c",
+        "git_blob_sha1": "5cadbe664613f57586ea2b49e8bca2c5762fdb3f"
+      },
+      {
+        "path": "eth/contracts/gir/v1/audit/gir_coeff_audit_v2.py",
+        "sha256": "1207db52a8c729730c73c646dc68abd0e9e86a8bbd55afb72c1375b9b63f994b",
+        "git_blob_sha1": "667348bcb5bf9c928bceebd42f92ee1be850c32b"
+      },
+      {
+        "path": "eth/contracts/gir/v1/audit/gir_coeff_receipt_v2.json",
+        "sha256": "4bd3af3dd17acc334748282c7763f287b961e3dabd84b83f2379f423fc6d5f80",
+        "git_blob_sha1": "f58556599e27e23c87deca7620d81e49dd4c7e16"
+      }
+    ],
+    "generated_cases": {
+      "name": "gir_coeff_cases.json",
+      "sha256": "8a9420ccaefa211065e3e48656fbb4b3d94642af793c0eecde138818e119b6a8",
+      "command": "python3 audit/gir_coeff_audit_v2.py --seeds 2000 --out /tmp/gir-audit",
+      "status": "generated_and_hash_pinned_not_committed"
+    },
+    "lean_replay": {
+      "driver": "eth/contracts/gir/v1/audit/generate_lean_replay.py",
+      "status": "passed_40_of_40",
+      "workflow_head": "47d6389fa0f2afcd331741344d59ff785265b114",
+      "run_id": 47840563872,
+      "job_id": 146702792504,
+      "lean_commit": "5045d0056413266e57c625dcd7c365b10e377c52",
+      "source_commit": "63700e306694c58d52fe6ce73b240fb2ffc93a15",
+      "cases": 40,
+      "axis_comparisons": 1820,
+      "ownership_comparisons": 598,
+      "success_marker": "GIR_COEFFICIENT_REPLAY=PASSED",
+      "scope": "Finite exact-source differential checks; not a universal theorem or independent kernel checker."
+    }
+  }
+}

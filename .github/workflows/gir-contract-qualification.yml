@@ -1,0 +1,100 @@
+name: GIR contract qualification candidate
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/gir-contract-qualification.yml'
+      - 'eth/contracts/gir/v1/FrozenContract.lean'
+      - 'eth/contracts/gir/v1/OrientationFixtures.lean'
+      - 'eth/contracts/gir/v1/ContractChecks.lean'
+      - 'eth/contracts/gir/v1/compiler/**'
+      - 'instrumentation/lean-env/lean-toolchain'
+      - 'instrumentation/lean-env/lakefile.lean'
+      - 'instrumentation/lean-env/lake-manifest.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gir-contract-qualification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check frozen-candidate identities
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          m = json.loads(pathlib.Path("eth/contracts/gir/v1/manifest.json").read_text())
+          for entry in m["files"] + [{"path":m["mathlib"]["lockfile"],"sha256":m["mathlib"]["sha256"],"git_blob_sha1":m["mathlib"]["git_blob_sha1"]}]:
+              p = pathlib.Path(entry["path"])
+              assert hashlib.sha256(p.read_bytes()).hexdigest() == entry["sha256"], p
+              assert subprocess.check_output(["git","hash-object",str(p)],text=True).strip() == entry["git_blob_sha1"], p
+          PY
+      - name: Restore pinned Lean and Mathlib
+        uses: leanprover/lean-action@fe408643ea7367d8c0404a8be3975bb145f5fb64
+        with:
+          lake-package-directory: instrumentation/lean-env
+          auto-config: false
+          use-github-cache: false
+          use-mathlib-cache: true
+          build: false
+          test: false
+          lint: false
+          mk_all-check: false
+      - name: Verify dependencies and build narrow import closure
+        working-directory: instrumentation/lean-env
+        run: |
+          set -euo pipefail
+          lean --version | grep -F 'commit 5045d0056413266e57c625dcd7c365b10e377c52'
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          lock=json.loads(pathlib.Path("lake-manifest.json").read_text())
+          for p in lock["packages"]:
+              checkout=pathlib.Path(".lake/packages")/p["name"]
+              assert subprocess.check_output(["git","-C",str(checkout),"rev-parse","HEAD"],text=True).strip()==p["rev"],p
+              subprocess.run(["git","-C",str(checkout),"diff","--exit-code","HEAD","--"],check=True)
+          PY
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = d13f23b723b8a846827a245b89c10fc7d3f11612
+          git diff --exit-code -- lean-toolchain lakefile.lean lake-manifest.json
+          lake -K maxJobs=2 build +Mathlib.Computability.TuringMachine.Computable
+      - name: Elaborate contract and replay fixtures
+        working-directory: instrumentation/lean-env
+        run: |
+          set -euo pipefail
+          export CONTRACT_DIR="$GITHUB_WORKSPACE/eth/contracts/gir/v1"
+          export PROOF_OUT="$(mktemp -d)"
+          trap 'rm -rf "$PROOF_OUT"' EXIT
+          lake env bash -euo pipefail -c '
+            export LEAN_PATH="$PROOF_OUT:$LEAN_PATH"
+            cd "$CONTRACT_DIR"
+            lean -o "$PROOF_OUT/FrozenContract.olean" FrozenContract.lean
+            lean -o "$PROOF_OUT/OrientationFixtures.olean" OrientationFixtures.lean
+            lean ContractChecks.lean | tee "$PROOF_OUT/axioms.log"
+            if test -f compiler/CompilerPilot.lean; then
+              lean -o "$PROOF_OUT/CompilerPilot.olean" compiler/CompilerPilot.lean
+              python3 compiler/pilot.py "$PROOF_OUT/PilotReplay.lean"
+              lean "$PROOF_OUT/PilotReplay.lean"
+            fi
+          '
+          python3 - "$PROOF_OUT/axioms.log" "$CONTRACT_DIR/manifest.json" <<'PY'
+          import json, pathlib, re, sys
+          s = pathlib.Path(sys.argv[1]).read_text()
+          m = json.loads(pathlib.Path(sys.argv[2]).read_text())
+          allowed=set(m["allowed_axioms"])
+          names=["cnfCount","encodeCNF","encodeAnswer","bounded3","Program.toFinTM2","HaltsWithin","Accepts","LeafAccepts"]
+          for name in names:
+              pattern=r"'GIR\.Contract\.V1\."+re.escape(name)+r"' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)"
+              match=re.search(pattern,s,re.S)
+              assert match, (name,s)
+              actual=set(x.strip() for x in (match.group(1) or "").split(",") if x.strip())
+              assert actual<=allowed,(name,actual-allowed)
+          PY
+          echo GIR_CONTRACT_CANDIDATE_ELABORATION=PASSED

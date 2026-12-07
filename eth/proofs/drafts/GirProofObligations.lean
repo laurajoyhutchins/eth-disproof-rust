@@ -11,11 +11,13 @@ namespace GIR.ProofObligations
 open GIR.RobustRetrieval
 
 -- Section 5, Theorem 8: close the actual existing packet implementation.
-def choose : Nat → Nat → Nat
-  | 0, 0 => 1
-  | 0, _+1 => 0
-  | _+1, 0 => 1
-  | n+1, j+1 => choose n j + choose n (j+1)
+def pascalRow : Nat → List Nat
+  | 0 => [1]
+  | n+1 =>
+    let row := pascalRow n
+    List.zipWith (· + ·) (0 :: row) (row ++ [0])
+
+def choose (n j : Nat) : Nat := (pascalRow n)[j]?.getD 0
 
 def choosePrefix (n d : Nat) : Nat :=
   (List.range (d+1)).foldl (fun acc j => acc + choose n j) 0
@@ -238,6 +240,8 @@ def LinearHint {G : Graph} {g u : Nat} (S : Scheme G g u) : Prop :=
 def ValidScheme {G : Graph} {g u : Nat} (S : Scheme G g u)
     (p q C : Nat) : Prop :=
   LinearHint S ∧
+  (∀ e eta theta z, S.adviceTerm e (fun c i => eta c i + z*theta c i) =
+    S.adviceTerm e eta + z*S.adviceTerm e theta) ∧
   q*S.r*S.b ≤ p*G.n ∧
   (∀ c x, binary x → (S.encode (S.hint c x)).length = S.b) ∧
   (∀ c c' x y, binary x → binary y →
@@ -279,7 +283,7 @@ def owner {u : Nat} (v : Exponent u) (κ : Nat) : Option (Fin u) :=
   (List.finRange u).find? (fun a => v a ≤ κ)
 
 theorem low_coordinate_exists {u : Nat} (hu : 0 < u)
-    (v : Exponent u) (κ : Nat) (h : totalDegree v ≤ u*κ) :
+    (v : Exponent u) (κ : Nat) (h : totalDegree v < u*(κ+1)) :
     ∃ a : Fin u, v a ≤ κ := by
   sorry
 
@@ -349,7 +353,7 @@ def markedCorrect {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
 def degreeBound {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
     (A : CountingPipeline P g u S) (κ : Nat) : Prop :=
   ∀ eta ∈ A.adviceCandidates, ∀ v, coeff (A.marked eta) v ≠ 0 →
-    totalDegree v ≤ u*κ
+    totalDegree v < u*(κ+1)
 
 def truncationCorrect {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
     (A : CountingPipeline P g u S) (κ : Nat) : Prop :=
@@ -384,6 +388,219 @@ theorem counting_correct {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
     A.run κ = referenceCount P := by
   sorry
 
+-- Additional constructive obligations for the source stages.
+
+def slotValue {G : Graph} {g k : Nat} (E : Embedding G g k)
+    (c : Fin E.r) (s : Position k) (x : Assignment G) : Int :=
+  match E.entry c s with
+  | none => 0
+  | some e => x e.val.2
+
+theorem slotValue_target {G : Graph} {g k : Nat} (E : Embedding G g k)
+    (h : embeddingValid E) (e : Incidence G) (x : Assignment G) :
+    slotValue E (E.locate e).1 (E.locate e).2 x = x e.val.2 := by
+  sorry
+
+theorem slotValue_binary {G : Graph} {g k : Nat} (E : Embedding G g k)
+    (x : Assignment G) (h : binary x) (c : Fin E.r) (s : Position k) :
+    0 ≤ slotValue E c s x ∧ slotValue E c s x ≤ 1 := by
+  sorry
+
+-- Enumerate one copy per ordered pair of colors, repeat the block rho
+-- times and place each incidence in its bucket's first unoccupied slot.
+-- Constants may depend on g,k but never on the input graph.
+structure EmbeddingBuilder (g k : Nat) where
+  build : (G : Graph) → Embedding G g k
+
+theorem deterministic_embedding (g k : Nat) (hg : 2 ≤ g) (hk : 0 < k) :
+    ∃ B : EmbeddingBuilder g k, ∃ C : Nat, ∀ G : Graph, degree3 G →
+      embeddingValid (B.build G) ∧
+      (addresses k).length * (B.build G).r ≤ 3*G.n + C ∧
+      (∀ a s, g*clusterSize (B.build G).placement a s ≤ G.n+C) := by
+  sorry
+
+theorem copy_budget_large (p q L b C : Nat) (hp : 0 < p)
+    (h : 4*q*b ≤ p*L) :
+    ∀ n r : Nat, C ≤ n → L*r ≤ 3*n+C → q*r*b ≤ p*n := by
+  sorry
+
+-- If a coordinate has just one color in a block, the second restriction
+-- is zero, not a second copy of the same assignment.
+def restrict {G : Graph} {g u : Nat} (c : Placement G g u)
+    (a : Fin u) (s : Fin g) (x : Assignment G) : Assignment G :=
+  fun j => if c.variable j a = s then x j else 0
+
+def restrictOther {G : Graph} {g u : Nat} (c : Placement G g u)
+    (a : Fin u) (s : Fin g) (x : Assignment G) : Assignment G :=
+  fun j => if c.variable j a = s then 0 else x j
+
+theorem restriction_binary {G : Graph} {g u : Nat} (c : Placement G g u)
+    (a : Fin u) (s : Fin g) (x : Assignment G) (h : binary x) :
+    binary (restrict c a s x) ∧ binary (restrictOther c a s x) := by
+  sorry
+
+theorem hint_split {G : Graph} {g u : Nat} (S : Scheme G g u)
+    (h : LinearHint S) (c : Fin S.r) (a : Fin u) (s : Fin g)
+    (x : Assignment G) (i : Fin S.hlen) :
+    S.hint c x i = S.hint c (restrict S.placement a s x) i +
+      S.hint c (restrictOther S.placement a s x) i := by
+  sorry
+
+abbrev HintVector (h : Nat) := Fin h → Int
+
+def indicator {h : Nat} (x y : HintVector h) : Int :=
+  if (List.finRange h).all (fun i => x i == y i) then 1 else 0
+
+theorem advice_indicator_convolution {h : Nat} (gamma : List (HintVector h))
+    (x y eta : HintVector h) (hn : gamma.Nodup) (hx : x ∈ gamma) :
+    indicator (fun i => x i + y i) eta =
+      sumInt gamma (fun t => indicator x t * indicator y (fun i => eta i - t i)) := by
+  sorry
+
+def localFunction {G : Graph} {g u : Nat} (c : Placement G g u)
+    (a : Fin u) (s : Fin g) (f : Assignment G → Int) : Prop :=
+  ∀ x y, (∀ j, c.variable j a = s → x j = y j) → f x = f y
+
+theorem hint_other_cluster_local {G : Graph} {g u : Nat} (S : Scheme G g u)
+    (c : Fin S.r) (a : Fin u) (s t : Fin g) (i : Fin S.hlen)
+    (hs : ∀ x y : Assignment G,
+      (∀ j, S.placement.variable j a = s ∨ S.placement.variable j a = t → x j = y j) →
+      S.hint c x = S.hint c y) :
+    localFunction S.placement a t
+      (fun x => S.hint c (restrictOther S.placement a s x) i) := by
+  sorry
+
+-- A multilinear truth table expansion: each term selects a subset of
+-- actual incident variables exactly once; signed coefficients are Int.
+abbrev Factor (G : Graph) := List (List (Fin G.n) × Int)
+
+def evalFactor {G : Graph} (f : Factor G) (x : Assignment G) : Int :=
+  sumInt f (fun t => t.2 * prodInt t.1 x)
+
+def factorSupported {G : Graph} (i : Fin G.m) (f : Factor G) : Prop :=
+  ∀ t ∈ f, t.1.Nodup ∧ ∀ j ∈ t.1, (i,j) ∈ G.edges
+
+structure FactorBuilder (P : Problem) where
+  factors : Fin P.graph.m → Factor P.graph
+
+theorem multilinear_truth_table (P : Problem) (hd : degree3 P.graph)
+    (hl : predicateLocal P) :
+    ∃ B : FactorBuilder P, ∀ i, factorSupported i (B.factors i) ∧
+      ∀ x, binary x →
+        evalFactor (B.factors i) x = if P.predicate i x then 1 else 0 := by
+  sorry
+
+def markWeight {g u : Nat} (reader variable : Address g u)
+    (t : Fin u → Int) : Int :=
+  prodInt (List.finRange u) (fun a => if reader a = variable a then 1 else t a)
+
+def markedInput {G : Graph} {g u : Nat} (S : Scheme G g u)
+    (e : Incidence G) (eta : Fin S.r → HintVector S.hlen)
+    (t : Fin u → Int) (x : Assignment G) : Int :=
+  S.adviceTerm e eta + sumInt (List.finRange G.n) (fun j =>
+    S.coefficient e j * x j *
+      markWeight (S.placement.reader e.val.1) (S.placement.variable j) t)
+
+theorem markedInput_at_one {G : Graph} {g u : Nat} (S : Scheme G g u)
+    (e : Incidence G) (eta : Fin S.r → HintVector S.hlen) (x : Assignment G) :
+    markedInput S e eta (fun _ => 1) x = decode S e eta x := by
+  sorry
+
+-- Coordinate split from (11); both sides have an actual evaluator.
+def localInput {G : Graph} {g u : Nat} (S : Scheme G g u)
+    (e : Incidence G) (eta : Fin S.r → HintVector S.hlen)
+    (a : Fin u) (t : Fin u → Int) (x : Assignment G) : Int :=
+  S.adviceTerm e eta + sumInt (List.finRange G.n) (fun j =>
+    if S.placement.reader e.val.1 a = S.placement.variable j a then
+      S.coefficient e j * x j *
+        markWeight (S.placement.reader e.val.1) (S.placement.variable j) t
+    else 0)
+
+def remoteInput {G : Graph} {g u : Nat} (S : Scheme G g u)
+    (e : Incidence G) (a : Fin u) (t : Fin u → Int) (x : Assignment G) : Int :=
+  sumInt (List.finRange G.n) (fun j =>
+    if S.placement.reader e.val.1 a = S.placement.variable j a then 0 else
+      S.coefficient e j * x j *
+        prodInt (List.finRange u) (fun b =>
+          if b = a ∨ S.placement.reader e.val.1 b = S.placement.variable j b
+          then 1 else t b))
+
+theorem markedInput_split {G : Graph} {g u : Nat} (S : Scheme G g u)
+    (e : Incidence G) (eta : Fin S.r → HintVector S.hlen)
+    (a : Fin u) (t : Fin u → Int) (x : Assignment G) :
+    markedInput S e eta t x = localInput S e eta a t x + t a*remoteInput S e a t x := by
+  sorry
+
+theorem localInput_support {G : Graph} {g u : Nat} (S : Scheme G g u)
+    (e : Incidence G) (eta : Fin S.r → HintVector S.hlen)
+    (a : Fin u) (t : Fin u → Int) :
+    localFunction S.placement a (S.placement.reader e.val.1 a)
+      (localInput S e eta a t) := by
+  sorry
+
+theorem remoteInput_support {G : Graph} {g u : Nat} (S : Scheme G g u)
+    (p q C : Nat) (h : ValidScheme S p q C)
+    (e : Incidence G) (a : Fin u) (t : Fin u → Int) :
+    localFunction S.placement a (S.placement.variable e.val.2 a)
+      (remoteInput S e a t) := by
+  sorry
+
+-- Cluster factorization using the same reference assignment enumeration.
+-- The executable implementation must enumerate only the local assignments,
+-- not the full words list appearing on the left of this identity.
+def clusterAssignments {G : Graph} {g u : Nat} (c : Placement G g u)
+    (a : Fin u) (s : Fin g) : List (Assignment G) :=
+  let js := (List.finRange G.n).filter (fun j => c.variable j a == s)
+  (words js.length).map (fun bits j =>
+    if c.variable j a = s then
+      if bits[(js.idxOf j)]?.getD false then 1 else 0
+    else 0)
+
+theorem cluster_factorization {G : Graph} {g u : Nat} (c : Placement G g u)
+    (a : Fin u) (W : Fin g → Assignment G → Int)
+    (h : ∀ s, localFunction c a s (W s)) :
+    sumInt (words G.n) (fun bits =>
+      prodInt (List.finRange g) (fun s => W s (maskAssignment G bits))) =
+    prodInt (List.finRange g) (fun s => sumInt (clusterAssignments c a s) (W s)) := by
+  sorry
+
+-- Section 6, Lemma 10: occurrence copies plus directed implication cycles.
+-- A separate multiplier accounts for declared-but-unused variables.
+structure CNF where
+  n : Nat
+  clauses : List (List (Fin n × Bool))
+
+def cnfCount (F : CNF) : Nat :=
+  ((words F.n).filter (fun bits =>
+    F.clauses.all (fun C =>
+      C.any (fun l => bits[l.1.val]?.getD false == l.2)))).length
+
+def width3 (F : CNF) : Prop := ∀ C ∈ F.clauses, C.length ≤ 3
+
+def occurrences (F : CNF) (j : Fin F.n) : Nat :=
+  (F.clauses.foldl (fun acc C => acc + (C.filter (fun l => l.1 == j)).length) 0)
+
+structure OccurrenceReduction where
+  output : CNF
+  unused : Nat
+
+theorem implication_cycle_equal (n : Nat) (hn : 0 < n)
+    (x : Fin n → Bool)
+    (h : ∀ j : Fin n, x j = true →
+      x ⟨(j.val+1)%n, Nat.mod_lt _ hn⟩ = true) :
+    ∀ i j, x i = x j := by
+  sorry
+
+-- The candidate must be implemented by occurrence indexing and cycles;
+-- existence is an interface target, not an executable reduction.
+theorem lemma10_occurrence_reduction :
+    ∃ reduce : CNF → OccurrenceReduction, ∀ F : CNF, width3 F →
+      width3 (reduce F).output ∧
+      (∀ j, occurrences (reduce F).output j ≤ 3) ∧
+      (reduce F).output.n ≤ 3*F.clauses.length ∧
+      cnfCount F = 2^(reduce F).unused * cnfCount (reduce F).output := by
+  sorry
+
 -- Finite implementation and resource claims must refer to the same
 -- candidate. A cost function alone is not a verified operational meter.
 structure MeteredCounter where
@@ -397,10 +614,11 @@ def uniformSubexp (A : MeteredCounter) : Prop :=
       A.bitCost P ≤ C * (P.graph.n + P.graph.m + 1)^d *
         2^((p*P.graph.n + q-1)/q)
 
-theorem theorem1_target_contract :
-    ∃ A : MeteredCounter, uniformSubexp A ∧
-      ∀ P : Problem, degree3 P.graph → predicateLocal P →
-        A.run P = referenceCount P := by
-  sorry
+-- Do not assert existence of a MeteredCounter with an arbitrary cost field:
+-- a zero-valued fake meter would satisfy the asymptotic statement. Instantiate
+-- the contract only after connecting run and bitCost to one operational trace.
+-- Problem is a semantic interface; an arbitrary predicate callback is not a
+-- finite input encoding. The complexity theorem must use local truth tables
+-- or the concrete CNF frontend and charge predicate evaluation.
 
 end GIR.ProofObligations

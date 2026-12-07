@@ -1,5 +1,11 @@
 # Contract changelog
 
+## V1 candidate revision 3 (not frozen)
+
+- Pin stack-head orientation and TM2 step unit in comments; no definition change from revision 2.
+- Specify source-language metering, fixed compiler overhead exponent target, and orientation fixtures.
+- Record independent coefficient falsification evidence and limitations.
+
 ## V1 candidate revision 2 (not frozen)
 
 - Replace bespoke three-tape semantics with pinned Mathlib FinTM2, restricted to Boolean stack alphabets and finite local state/labels.

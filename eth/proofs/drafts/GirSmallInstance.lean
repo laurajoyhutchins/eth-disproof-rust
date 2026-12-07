@@ -92,7 +92,8 @@ theorem direct_cluster_bound (g k n C : Nat) (f : Formula) (hn : n ≤ C)
 
 theorem direct_advice_bits_zero (g k n : Nat) (f : Formula) :
     (directPrepared g k n f).blocks.length *
-      (directPrepared g k n f).keys.length * packetWidth k = 0 := rfl
+      (directPrepared g k n f).keys.length * packetWidth k = 0 := by
+  simp [directPrepared]
 
 theorem direct_advice_actual (g k n : Nat) (f : Formula) (x : Nat → Bool) :
     preparedAdvice (directPrepared g k n f) x = [[]] := rfl

@@ -121,8 +121,8 @@ theorem observe_congr (p : Poly) (f g : Exponent → Int) (h : ∀ e, f e = g e)
   unfold observe
   congr 1
   apply List.map_congr_left
-  intro t _
-  rw [h]
+  rintro ⟨e,c⟩ _
+  rw [h e]
 
 theorem observe_weight_add (p : Poly) (f g : Exponent → Int) :
     observe (fun e => f e+g e) p = observe f p+observe g p := by
@@ -240,7 +240,7 @@ theorem ownedSum_observe (cap axis : Nat) (p : Poly) :
   | nil => rfl
   | cons t p ih =>
     rcases t with ⟨e,c⟩
-    by_cases h : (owner cap e == some axis) = true <;>
+    by_cases h : owner cap e = some axis <;>
       simp [ownedSum,observe,h] at * <;> omega
 
 theorem ownedSum_congr (cap axis : Nat) {p q : Poly} (h : PolyEq p q) :

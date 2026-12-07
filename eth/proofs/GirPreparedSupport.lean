@@ -364,4 +364,21 @@ theorem universal_prepared_admission (a b g n : Nat) (f : Formula)
 #print axioms scheduled_support
 #print axioms threshold_covers_rounding
 #print axioms universal_prepared_admission
+/-- The actual left/right hint selectors agree with the copy's labels. -/
+theorem occupied_side_coordinates (g k n : Nat) (rows : List (List Nat))
+    (hg : 2 ≤ g) (hk : 0 < k) (hv : validGraph n rows = true)
+    (c : List Slot) (hc : c ∈ copies (place g k n rows)) (s t : Slot)
+    (hs : s ∈ c) (ht : t ∈ c) (a : Nat) (ha : a < 2*k) :
+    (place g k n rows).variables[t.edge.2]![a]! =
+      (if t.mask[a]! then s.labels.2[a]! else s.labels.1[a]!) ∧
+    (place g k n rows).predicates[t.edge.1]![a]! =
+      (if t.mask[a]! then s.labels.1[a]! else s.labels.2[a]!) := by
+  have h := copy_member _ _ hc s t hs ht
+  have ht' := slot_facts g k n rows hg hk hv t h.2.1
+  have htc := swap_coord t.mask t.labels.1 t.labels.2 a (by omega) (by omega) (by omega)
+  rw [ht'.2.2.1,← h.2.2] at htc
+  exact htc
+
+#print axioms occupied_side_coordinates
+
 end GIR.Counting

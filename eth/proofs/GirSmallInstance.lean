@@ -51,7 +51,8 @@ theorem direct_incidence_origin (g k n : Nat) (f : Formula) (i : Incidence)
   obtain ⟨l,_hl,rfl⟩ := List.mem_map.mp he
   exact ⟨z.2,l.1,l.2,rfl⟩
 
-theorem direct_support (g k n : Nat) (f : Formula) : supportOK (directPrepared g k n f) 0 = true := by
+theorem direct_support (g k n : Nat) (f : Formula) :
+    supportOK (directPrepared g k n f) 0 = true := by
   unfold supportOK
   apply Bool.and_eq_true_iff.mpr
   constructor

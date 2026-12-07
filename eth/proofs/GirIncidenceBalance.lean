@@ -62,7 +62,8 @@ theorem weighted_partition [BEq β] [LawfulBEq β] (xs : List α) (keys : List �
       intro t _
       simp only [List.countP_cons,Nat.mul_add]
       split <;> simp_all
-    rw [he,sum_add,ih (fun y hy => hc y (by simp [hy])),sum_single keys (key x) w hn (hc x (by simp))]
+    rw [he,sum_add,ih (fun y hy => hc y (by simp [hy])),
+      sum_single keys (key x) w hn (hc x (by simp))]
     simp [Nat.add_comm]
 
 /-- Scale selected incidences by K and bound by the full population plus
@@ -221,7 +222,8 @@ theorem edge_pair_count (g u n : Nat) (rows : List (List Nat)) (v w : Address)
   have he : z.1.countP ((fun e => pairOf ((List.range n).map (vertexColor g u))
       (predColors g u rows) e == (v,w)) ∘ fun j => (z.2,j)) =
       z.1.countP (fun j => (vertexColor g u j == v) &&
-        (vertexColor g u ((rows.take z.2).countP (fun r => predType g u r == predType g u z.1)) == w)) := by
+        (vertexColor g u ((rows.take z.2).countP
+          (fun r => predType g u r == predType g u z.1)) == w)) := by
     apply List.countP_congr
     intro j hj
     simp only [Function.comp_apply,pairOf,vertex_get _ _ _ _ (hr z.1 hm j hj),reader_get _ _ _ _ hz]

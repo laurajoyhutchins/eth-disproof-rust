@@ -71,8 +71,10 @@ theorem alloc_collision (xs ps : List Address) (es : List Edge) (k : Nat)
   intro hm
   have hl := congrArg Prod.snd hc
   have hb := congrArg Prod.fst hc
-  have hci := alloc_compatible xs ps es k (es[i],i) (hx _ (List.getElem_mem hi)) (hy _ (List.getElem_mem hi))
-  have hcj := alloc_compatible xs ps es k (es[j],j) (hx _ (List.getElem_mem hj)) (hy _ (List.getElem_mem hj))
+  have hci := alloc_compatible xs ps es k (es[i],i)
+    (hx _ (List.getElem_mem hi)) (hy _ (List.getElem_mem hi))
+  have hcj := alloc_compatible xs ps es k (es[j],j)
+    (hx _ (List.getElem_mem hj)) (hy _ (List.getElem_mem hj))
   change (allocSlot xs ps es k (es[i],i)).labels = (allocSlot xs ps es k (es[j],j)).labels at hl
   rw [hm,hl,hcj] at hci
   let p := fun e => pairOf xs ps e == pairOf xs ps es[i]
@@ -85,10 +87,12 @@ theorem alloc_collision (xs ps : List Address) (es : List Edge) (k : Nat)
   change ri / L = (es.take j).countP (fun f => pairOf xs ps f == pairOf xs ps es[j]) / L at hb
   rw [hci] at hb
   change ri/L = rj/L at hb
-  change unrank (2*k) k (ri%L) = unrank (2*k) k (((es.take j).countP (fun f => pairOf xs ps f == pairOf xs ps es[j]))%L) at hm
+  change unrank (2*k) k (ri%L) = unrank (2*k) k
+    (((es.take j).countP (fun f => pairOf xs ps f == pairOf xs ps es[j]))%L) at hm
   rw [hci] at hm
   change unrank (2*k) k (ri%L) = unrank (2*k) k (rj%L) at hm
-  have he := unrank_injective (2*k) k (ri%L) (rj%L) (hL ▸ Nat.mod_lt _ hpos) (hL ▸ Nat.mod_lt _ hpos) hm
+  have he := unrank_injective (2*k) k (ri%L) (rj%L)
+    (hL ▸ Nat.mod_lt _ hpos) (hL ▸ Nat.mod_lt _ hpos) hm
   have hr' : ri = rj := Nat.ext_div_mod hb he
   exact (Nat.ne_of_lt hr) hr'
 
@@ -136,7 +140,8 @@ theorem pair_valid (g u n : Nat) (rows : List (List Nat)) (hg : 0 < g)
 theorem copy_masks_nodup (xs ps : List Address) (es : List Edge) (k : Nat)
     (hx : ∀ e ∈ es, (pairOf xs ps e).1.length = 2*k)
     (hy : ∀ e ∈ es, (pairOf xs ps e).2.length = 2*k) (key : Nat × Pair) :
-    (((es.zipIdx.map (allocSlot xs ps es k)).filter (fun s => copyKey s == key)).map Slot.mask).Nodup := by
+    (((es.zipIdx.map (allocSlot xs ps es k)).filter
+      (fun s => copyKey s == key)).map Slot.mask).Nodup := by
   rw [List.nodup_iff_pairwise_ne,List.pairwise_map,List.pairwise_filter,List.pairwise_map,
     List.pairwise_iff_getElem]
   intro i j hi hj hij hki hkj
@@ -165,7 +170,8 @@ theorem place_admitted (g k n : Nat) (rows : List (List Nat)) (hg : 2 ≤ g) (hk
   have h1 : (place g k n rows).variables.length = n := by simp [place]
   have h2 : (place g k n rows).predicates.length = rows.length := by simp [place,predColors]
   rw [h1,h2,place_edges]
-  have h0 : decide (2 ≤ g ∧ 0 < k ∧ n = n ∧ rows.length = rows.length ∧ edges rows = edges rows) = true :=
+  have h0 : decide (2 ≤ g ∧ 0 < k ∧ n = n ∧ rows.length = rows.length ∧
+      edges rows = edges rows) = true :=
     decide_eq_true ⟨hg,hk,rfl,rfl,rfl⟩
   rw [h0]
   simp only [Bool.true_and,Bool.and_eq_true_iff]
@@ -302,7 +308,8 @@ theorem rank_lt_peak (xs ps : List Address) (es : List Edge) (i : Nat) (hi : i <
   apply Nat.lt_of_lt_of_le hr
   apply fold_max_mem
   apply List.mem_map.mpr
-  refine ⟨pairOf xs ps es[i],List.mem_eraseDups.mpr (List.mem_map.mpr ⟨_,List.getElem_mem hi,rfl⟩),?_⟩
+  refine ⟨pairOf xs ps es[i],
+    List.mem_eraseDups.mpr (List.mem_map.mpr ⟨_,List.getElem_mem hi,rfl⟩),?_⟩
   rw [List.countP_map]
   rfl
 
@@ -369,10 +376,13 @@ theorem place_copies_bound (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
   simp only [Nat.zero_add,Nat.sub_zero] at hi
   have he' : z.1 ∈ edges rows := by rw [hi.2.2]; exact List.getElem_mem hi.2.1
   have hpair := pair_valid g (2*k) n rows hg hv z.1 he'
-  have hL : 0 < L := by rw [show L = databaseSizeRun k from rfl,databaseSizeRun_eq,addresses_length]; exact binom_pos _ _ (by omega)
+  have hL : 0 < L := by
+    rw [show L = databaseSizeRun k from rfl,databaseSizeRun_eq,addresses_length]
+    exact binom_pos _ _ (by omega)
   let s := allocSlot xs ps (edges rows) k z
   have hblock : s.block < blocks := by
-    change ( (edges rows).take z.2).countP (fun e => pairOf xs ps e == pairOf xs ps z.1) / L < blocks
+    change ((edges rows).take z.2).countP
+      (fun e => pairOf xs ps e == pairOf xs ps z.1) / L < blocks
     apply block_lt_ceil _ _ _ _ hL
     rw [hi.2.2]
     exact rank_lt_peak xs ps (edges rows) z.2 hi.2.1
@@ -587,9 +597,13 @@ theorem universal_geographic_admission (a b g n : Nat) (rows : List (List Nat))
 
 example : placementOK 4 [[0,1],[1,2],[2,3],[3,0]]
     (place 2 1 4 [[0,1],[1,2],[2,3],[3,0]]) = true := by
-  first | exact place_admitted _ _ _ _ (by decide) (by decide) (by decide) | exact place_balance_admitted _ _ _ _ (by decide) (by decide)
+  first
+  | exact place_admitted _ _ _ _ (by decide) (by decide) (by decide)
+  | exact place_balance_admitted _ _ _ _ (by decide) (by decide)
 example : balanceOK 4 [[0,1],[1,2],[2,3],[3,0]]
     (place 2 1 4 [[0,1],[1,2],[2,3],[3,0]]) = true := by
-  first | exact place_admitted _ _ _ _ (by decide) (by decide) (by decide) | exact place_balance_admitted _ _ _ _ (by decide) (by decide)
+  first
+  | exact place_admitted _ _ _ _ (by decide) (by decide) (by decide)
+  | exact place_balance_admitted _ _ _ _ (by decide) (by decide)
 
 end GIR.Embedding

@@ -53,7 +53,7 @@
   "cost_unit": "one Mathlib FinTM2 step (one finite Stmt tree)",
   "research_evidence": {
     "pinned_gir_head": "63700e306694c58d52fe6ce73b240fb2ffc93a15",
-    "status": "python_falsification_passed_lean_replay_pending",
+    "status": "python_falsification_and_exact_source_lean_fixture_replay_passed",
     "artifacts": [
       {
         "path": "eth/contracts/gir/v1/audit/gir_coeff_audit.py",
@@ -84,7 +84,17 @@
     },
     "lean_replay": {
       "driver": "eth/contracts/gir/v1/audit/generate_lean_replay.py",
-      "status": "candidate_not_executed"
+      "status": "passed_40_of_40",
+      "workflow_head": "47d6389fa0f2afcd331741344d59ff785265b114",
+      "run_id": 47840563872,
+      "job_id": 146702792504,
+      "lean_commit": "5045d0056413266e57c625dcd7c365b10e377c52",
+      "source_commit": "63700e306694c58d52fe6ce73b240fb2ffc93a15",
+      "cases": 40,
+      "axis_comparisons": 1820,
+      "ownership_comparisons": 598,
+      "success_marker": "GIR_COEFFICIENT_REPLAY=PASSED",
+      "scope": "Finite exact-source differential checks; not a universal theorem or independent kernel checker."
     }
   }
 }

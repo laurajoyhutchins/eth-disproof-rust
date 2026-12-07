@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "base": "e57938e95ffc40df279d5c0178c7607efc66dc90",
+  "source_pins": {
+    "openai_math": "4eaee87548250b2682affda7d05d947c05554bae",
+    "mathlib": "d13f23b723b8a846827a245b89c10fc7d3f11612"
+  },
+  "candidates": [
+    {
+      "pr": 502,
+      "head": "90804706b683798cf7d285b72e0c865e143518e8",
+      "module": "QueryStreamHashIntegration",
+      "git_blob": "d9819f28e86660c35e78b4e4796f29fc7f9765f3"
+    },
+    {
+      "pr": 503,
+      "head": "39b4a6591fe7705e51ab0a752af490313badc1e3",
+      "module": "QueryStreamOuterTotality",
+      "git_blob": "64a58fa09a2cf5d416eefb1635180cf22259c06f"
+    },
+    {
+      "pr": 505,
+      "head": "1c13729529e5c32c057cef00cc273fc412fd8f20",
+      "module": "QueryStreamHighScheduling",
+      "git_blob": "85e271aa3bd090d7ecc84348d8678b646279346d"
+    },
+    {
+      "pr": 517,
+      "head": "98c110b78c88b62c1c10a8b4f178e177e4ca58fb",
+      "module": "QueryStreamFiniteCursor",
+      "git_blob": "313826084eeae27329f5b09b15ee09ae1e70e5f3"
+    },
+    {
+      "pr": 517,
+      "head": "98c110b78c88b62c1c10a8b4f178e177e4ca58fb",
+      "module": "QueryStreamCodeSearch",
+      "git_blob": "dc10593342ca04a94a70ccd6d7854bda3150f2c5"
+    },
+    {
+      "pr": 518,
+      "head": "1cf2da7babe86999223577d32a526824f998bf77",
+      "module": "QueryStreamFrontendAdmission",
+      "git_blob": "9e346afe0768d845f00ee4fcb53467b2d5f1841b"
+    },
+    {
+      "pr": 519,
+      "head": "d680351d93e23a251e17062fee0f0b9d6573c225",
+      "module": "QueryStreamHashPreparation",
+      "git_blob": "2851799afa2469cbc9e5c694de96b38a9ca90ed5"
+    }
+  ],
+  "qualification_only": true,
+  "previous_qualification": {
+    "head": "36f7b06c7b32f372627d92287a6f5f34d73affa1",
+    "run": 47719792800,
+    "status": "FINITE_CURSOR_AND_502_503_505_517_519_KERNEL_CHECKED_518_FAILED",
+    "merged": [
+      517,
+      519
+    ]
+  }
+}

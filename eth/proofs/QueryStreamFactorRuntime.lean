@@ -13,6 +13,7 @@ open HashCircuitProgram HashCircuitProgram.Native IdempotentApplyProgram.Steps
 open QueryStreamConstructiveLeaf QueryStreamConstructivePairs QueryStreamConstructiveSignatures
 open SignatureTupleSource SignatureTupleDFS SignatureTupleTraversal
 open SubexpSymbolicCost
+open scoped BigOperators
 
 structure Runtime (r Q n d : ℕ) where
   p : QueryStreamSourceRuntime.Runtime r Q d
@@ -24,7 +25,7 @@ structure Runtime (r Q n d : ℕ) where
   theta : DensePolynomialProgram.Coeff (baseWidth 3 p.t) d
   width : List Bool
   widthLength : width.length = baseWidth 3 p.t
-  minus : RingProgram.Code (Word (baseWidth 3 p.t)) d
+  minus : RingProgram.Code (RingProgram.ScalarCode 3 p.t) d
   source : List (List (SAT.Literal (Fin n)))
   rows : List (List (Fin (HashInputProgram.Expansion.encodedClauses source).length × ZMod 3))
   code : RingProgram.Code (RingProgram.ScalarCode 3 p.t) (3*p.t)
@@ -83,10 +84,11 @@ def sourceContextRuntime {r Q n d : ℕ} (q : Runtime r Q n d) :
     HornerProgram.modelTable q.p.t q.p.model q.p.modulus q.p.cache,
     q.u, q.J, q.width, q.widthLength⟩
 
-def sourceFactorKind {r Q n d : ℕ} (q : Runtime r Q n d)
+def factorKindRuntime {r Q n d : ℕ} (q : Runtime r Q n d)
     (f : ℕ) : FactorKind 3 q.p.t n d :=
   if h : f < q.rows.length then
-    .hash (HashInputProgram.Expansion.weightedRow q.p.t d q.source q.rows[f]) (List.ofFn (IdempotentApplyProgram.coefficientTriple q.p.t q.code))
+    .hash (HashInputProgram.Expansion.weightedRow q.p.t d q.source q.rows[f])
+      (List.ofFn (IdempotentApplyProgram.coefficientTriple q.p.t q.code))
   else if q.marked && decide (f = q.rows.length) then
     .marked (q.source[q.mark]?.getD [])
   else .neutral
@@ -112,7 +114,7 @@ def sourceProductRuntime {r Q n d : ℕ} (q : Runtime r Q n d)
   let ops := SqrtLog.RingProgram.modelProgram q.p.t q.p.model q.p.modulus q.p.cache
   let one := highIncidenceRun (n := n) q.u q.J ops.oneRun.1
   factorProductRun (sourceContextRuntime q) q.minus one
-    (sourceIncidenceRuntime q H U x) (sourceFactorKind q) ids
+    (sourceIncidenceRuntime q H U x) (factorKindRuntime q) ids
 
 def sourceHeadRuntime {r Q n d h rows : ℕ} (q : Runtime r Q n d)
     (H U : Finset (Fin n)) (A : Fin rows → Fin h → ℤ)
@@ -121,17 +123,6 @@ def sourceHeadRuntime {r Q n d h rows : ℕ} (q : Runtime r Q n d)
     FactorRaw 3 q.p.t n d :=
   restrictedHeadScan 3 q.p.t q.p.modulus q.p.cache A rep E
     (fun i => sourceProductRuntime q H U (assignment i) ids)
-
-def sourceLeafRuntime {r Q n d : ℕ} (q : Runtime r Q n d)
-    (H U : Finset (Fin n)) (h rows : Fin r → ℕ)
-    (A : (g : Fin r) → Fin (rows g) → Fin (h g) → ℤ)
-    (rep : (g : Fin r) → Fin (2 ^ h g))
-    (E : (g : Fin r) → Finset (Fin (h g)))
-    (assignment : (g : Fin r) → Fin (2 ^ h g) → Fin n → Bool)
-    (ids : Fin r → List ℕ) :=
-  dictionaryLeafRun (t := q.u) (J := q.J)
-    (SqrtLog.RingProgram.modelProgram q.p.t q.p.model q.p.modulus q.p.cache)
-    (fun g => sourceHeadRuntime q H U (A g) (rep g) (E g) (assignment g) (ids g))
 
 def orderedHeadRuntime {r Q n d : ℕ} (q : Runtime r Q n d)
     (H E U : Finset (Fin n)) (high : H → Bool) (head : Fin n → Fin r)
@@ -196,6 +187,31 @@ def signedRuntime (s : ProducedSource) {d : ℕ}
 -- These equations compare physical output bytes, not just their denotations.
 set_option maxHeartbeats 12000000
 
+theorem leafRuntime_eq (s : ProducedSource) {d : ℕ}
+    (q : Factor.Spec s.input.r s.input.Q s.input.n d)
+    (H E U : Finset (Fin s.input.n)) (high : H → Bool)
+    (owner : Fin q.ps.length → Fin s.input.n)
+    (head : Fin s.input.Q → Fin s.input.n → Fin s.input.r)
+    (facts : QueryVisitorHead.SourceFacts s.input q H owner s.owner head)
+    (rep : (g : Fin s.input.r) → Fin (2^s.headSize g.val)) :
+    leafRuntime s (ofSpec q) H E U high head facts.dimension rep =
+      producedLeafRun s q H E U high owner head facts rep := by
+  rfl
+
+theorem pairRuntime_eq (s : ProducedSource) {d : ℕ}
+    (q : Factor.Spec s.input.r s.input.Q s.input.n d)
+    (H : Finset (Fin s.input.n)) (high : H → Bool)
+    (owner : Fin q.ps.length → Fin s.input.n)
+    (head : Fin s.input.Q → Fin s.input.n → Fin s.input.r)
+    (facts : QueryVisitorHead.SourceFacts s.input q H owner s.owner head)
+    (E U : Finset (Fin (s.input.n-H.card))) :
+    pairRuntime s (ofSpec q) H high head facts.dimension E U =
+      QueryStreamSignedIntegration.producedPairRun s q H high owner head facts E U := by
+  unfold pairRuntime QueryStreamSignedIntegration.producedPairRun
+  dsimp only
+  simp only [leafRuntime_eq s q H _ _ high owner head facts]
+
+
 theorem signedRuntime_eq (s : ProducedSource) {d : ℕ}
     (q : Factor.Spec s.input.r s.input.Q s.input.n d)
     (H : Finset (Fin s.input.n)) (high : H → Bool)
@@ -204,7 +220,8 @@ theorem signedRuntime_eq (s : ProducedSource) {d : ℕ}
     (facts : QueryVisitorHead.SourceFacts s.input q H owner s.owner head) :
     signedRuntime s (ofSpec q) H high head facts.dimension =
       QueryStreamSignedIntegration.producedSignedRun s q H high owner head facts := by
-  rfl
+  unfold signedRuntime QueryStreamSignedIntegration.producedSignedRun
+  simp only [pairRuntime_eq s q H high owner head facts]
 
 theorem signedRuntime_correct (s : ProducedSource) {d : ℕ}
     (q : Factor.Spec s.input.r s.input.Q s.input.n d)
@@ -222,6 +239,8 @@ theorem signedRuntime_correct (s : ProducedSource) {d : ℕ}
 
 #print axioms fromInputs_eq
 #print axioms pairedRows_eq
+#print axioms leafRuntime_eq
+#print axioms pairRuntime_eq
 #print axioms signedRuntime_eq
 #print axioms signedRuntime_correct
 

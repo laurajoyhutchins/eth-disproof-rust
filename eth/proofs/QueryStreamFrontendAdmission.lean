@@ -63,7 +63,12 @@ theorem queryRun_codes_lt {n : ℕ} (source : ExecQuantitativeSparsify.Formula n
     (mark : Option (Fin (clauseWords source).length)) :
     ∀ i, ∀ c ∈ (queryRun source rows mark).codes i, c < 2*n := by
   intro i c hc
-  simp only [queryRun, clauseCodes, List.getElem_map] at hc
+  have hi : i.val < source.length := by simpa using i.isLt
+  have he : (queryRun source rows mark).codes i =
+      (source[i.val]'hi).map Encoding.literalCode := by
+    unfold queryRun clauseCodes
+    exact List.getElem_map (List.map Encoding.literalCode)
+  rw [he] at hc
   obtain ⟨lit, _, rfl⟩ := List.mem_map.mp hc
   exact Encoding.literalCode_lt lit
 

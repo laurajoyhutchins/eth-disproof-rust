@@ -154,7 +154,7 @@ private theorem nodup_map_on (xs : List α) (f : α → β) (hn : xs.Nodup)
 private theorem domain_nodup (n : Nat) : ((List.range (n+1)).map Int.ofNat).Nodup := by
   apply nodup_map_on _ _ List.nodup_range
   intro x _ y _ he
-  omega
+  exact Int.ofNat.inj he
 
 theorem hintDomains_nodup (p : Prepared) : ∀ d ∈ hintDomains p, d.Nodup := by
   intro d hd
@@ -262,5 +262,61 @@ theorem foldAdvice_spec (p : Prepared) (f : Hints → β → β) (z : β) :
 #print axioms preparedAdvice_mem
 #print axioms splitAdvice_mem
 #print axioms foldAdvice_spec
+
+
+/-- Membership in a duplicate-free enumeration gives multiplicity exactly one. -/
+theorem countP_single_of_nodup [BEq α] [LawfulBEq α] (xs : List α) (x : α)
+    (hn : xs.Nodup) (hx : x ∈ xs) : xs.countP (fun y => y == x) = 1 := by
+  induction xs with
+  | nil => simp at hx
+  | cons y ys ih =>
+    have h := List.nodup_cons.mp hn
+    rcases List.mem_cons.mp hx with he | ht
+    · subst y
+      have hz : ys.countP (fun y => y == x) = 0 := by
+        apply List.countP_eq_zero.mpr
+        intro z hz
+        have hne : z ≠ x := fun he => h.1 (he ▸ hz)
+        simp [hne]
+      simp [hz]
+    · have hne : y ≠ x := fun he => h.1 (he.symm ▸ ht)
+      simp [hne,ih h.2 ht]
+
+theorem preparedAdvice_once (p : Prepared) (x : Nat → Bool) :
+    (adviceChoices p).countP (fun eta => eta == preparedAdvice p x) = 1 :=
+  countP_single_of_nodup _ _ (adviceChoices_nodup p) (preparedAdvice_mem p x)
+
+theorem splitAdvice_once (p : Prepared) (axis : Nat) (x : Nat → Bool) :
+    (adviceChoices p).countP (fun gamma => gamma == splitAdvice p axis x) = 1 :=
+  countP_single_of_nodup _ _ (adviceChoices_nodup p) (splitAdvice_mem p axis x)
+
+/-- The actual local check predicate recognizes precisely the genuine pair
+    within the runtime's two enumeration domains. -/
+theorem enumerated_checks_iff (p : Prepared) (h : AdviceSides p)
+    (eta gamma : Hints) (he : eta ∈ adviceChoices p) (hg : gamma ∈ adviceChoices p)
+    (axis : Nat) (ha : axis < 2*p.placement.k) (x : Nat → Bool) :
+    ((List.range p.placement.g).all (fun color =>
+      localChecks p eta gamma axis color x)) = true ↔
+      eta = preparedAdvice p x ∧ gamma = splitAdvice p axis x := by
+  rw [← localChecks_iff_genuine p h eta gamma (adviceChoices_shape p eta he)
+    (adviceChoices_shape p gamma hg) axis ha x]
+  simp [List.all_eq_true,List.mem_range]
+
+theorem genuine_gamma_once (p : Prepared) (h : AdviceSides p) (axis : Nat)
+    (ha : axis < 2*p.placement.k) (x : Nat → Bool) :
+    (adviceChoices p).countP (fun gamma =>
+      (List.range p.placement.g).all (fun color =>
+        localChecks p (preparedAdvice p x) gamma axis color x)) = 1 := by
+  rw [← splitAdvice_once p axis x]
+  apply List.countP_congr
+  intro gamma hg
+  rw [enumerated_checks_iff p h _ _ (preparedAdvice_mem p x) hg axis ha x]
+  simp
+
+#print axioms countP_single_of_nodup
+#print axioms preparedAdvice_once
+#print axioms splitAdvice_once
+#print axioms enumerated_checks_iff
+#print axioms genuine_gamma_once
 
 end GIR.Counting

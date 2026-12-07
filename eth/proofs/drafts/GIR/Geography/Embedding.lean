@@ -86,6 +86,51 @@ theorem slotValue_nonneg_le_one_of_binary {G : Graph} {g k : Nat} (E : Embedding
     0 ≤ slotValue E c s x ∧ slotValue E c s x ≤ 1 := by
   sorry
 
+/-- Numeric address encoding, inverse to cyclic base-g digits. -/
+def addressIndex {g u : Nat} (w : Address g u) : Nat :=
+  (List.finRange u).foldl (fun acc a => acc + (w a).val*g^a.val) 0
+
+def sameAddressPair {G : Graph} {g u : Nat} (P : Placement G g u)
+    (e f : Edge G) : Bool :=
+  addressIndex (P.reader e.1) == addressIndex (P.reader f.1) &&
+  addressIndex (P.variable e.2) == addressIndex (P.variable f.2)
+
+/-- Rank in the address-pair bucket. Valid for duplicate-free incidence lists. -/
+def incidenceRank {G : Graph} {g u : Nat} (P : Placement G g u)
+    (e : Edge G) : Nat :=
+  ((G.edges.take (G.edges.idxOf e)).filter (sameAddressPair P e)).length
+
+structure PackedSlot (G : Graph) where
+  edge : Edge G
+  copyIndex : Nat
+  position : Mask
+
+/-- One repeated block contains every ordered color pair. A bucket's rank
+    determines its block and mask; the mask determines the unique colors. -/
+def packIncidence {G : Graph} {g k : Nat} (P : Placement G g (2*k))
+    (e : Edge G) : Option (PackedSlot G) :=
+  let L := (addresses k).length
+  let rank := incidenceRank P e
+  match (addresses k)[rank % L]? with
+  | none => none
+  | some s =>
+    let l : Colors g (2*k) :=
+      (fun a => if s[a.val]?.getD false then P.reader e.1 a else P.variable e.2 a,
+       fun a => if s[a.val]?.getD false then P.variable e.2 a else P.reader e.1 a)
+    some ⟨e, (rank/L)*g^(4*k) + addressIndex l.1*g^(2*k) + addressIndex l.2, s⟩
+
+def packedLayout (G : Graph) (g k : Nat) (hg : 0 < g) : List (PackedSlot G) :=
+  G.edges.filterMap (packIncidence (buildPlacement G g (2*k) hg))
+
+theorem packedLayout_length_eq_edges (G : Graph) (g k : Nat) (hg : 0 < g) :
+    (packedLayout G g k hg).length = G.edges.length := by
+  sorry
+
+theorem packedLayout_slots_nodup (G : Graph) (g k : Nat) (hg : 0 < g)
+    (hd : degree3 G) :
+    ((packedLayout G g k hg).map (fun s => (s.copyIndex,s.position))).Nodup := by
+  sorry
+
 -- Enumerate one copy per ordered pair of colors, repeat the block rho
 -- times and place each incidence in its bucket's first unoccupied slot.
 -- Constants may depend on g,k but never on the input graph.

@@ -15,6 +15,27 @@ def fibreCount (P : Problem) {g u : Nat} (S : Scheme P.graph g u)
     (List.finRange S.r).all (fun c =>
       (List.finRange S.hlen).all (fun h => S.hint c x h == eta c h)))).length
 
+/-- Parse one full vector of fixed-size advice blocks. Refuse any block
+    that fails its canonical roundtrip. No assignment is enumerated. -/
+def parseAdviceVector {G : Graph} {g u : Nat} (S : Scheme G g u)
+    (bits : Mask) : Option (Fin S.r → Fin S.hlen → Int) :=
+  let blocks := (List.finRange S.r).map fun c =>
+    let block := (bits.drop (c.val*S.b)).take S.b
+    match S.decodeHint block with
+    | none => none
+    | some eta => if S.encode eta == block then some eta else none
+  if bits.length == S.r*S.b && blocks.all Option.isSome then
+    some (fun c => (blocks[c.val]?.getD none).getD (fun _ => 0))
+  else none
+
+def enumerateAdvice {G : Graph} {g u : Nat} (S : Scheme G g u) :
+    List (Fin S.r → Fin S.hlen → Int) :=
+  (words (S.r*S.b)).filterMap (parseAdviceVector S)
+
+theorem enumerateAdvice_length_le_pow_bits {G : Graph} {g u : Nat} (S : Scheme G g u) :
+    (enumerateAdvice S).length ≤ 2^(S.r*S.b) := by
+  sorry
+
 def adviceComplete {P : Problem} {g u : Nat} {S : Scheme P.graph g u}
     (candidates : List (Fin S.r → Fin S.hlen → Int)) : Prop :=
   candidates.Nodup ∧ ∀ x, binary x → (fun c => S.hint c x) ∈ candidates

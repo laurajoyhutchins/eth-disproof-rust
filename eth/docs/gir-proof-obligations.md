@@ -47,11 +47,12 @@ environment; additional coefficient and LinearMap refinement lemmas remain.
 
 ## Remaining implementation boundaries
 
-The embedding builder, retrieval builder and fast cluster contraction are
-still interfaces, not implemented algorithms. Advice enumeration must be
-constructed from the actual packet codec without enumerating global
-assignments. Finish explicit embedding capacity/injection, rational scalar
-extension, local contraction and the source coefficient identity. Then prove
+The packed incidence layout, integer retrieval operators and full packet
+advice enumeration now have definitions. The dependent Embedding conversion
+(capacity, total locate, inverse entry), universal budget/small-instance
+builder, advice completeness and actual fast cluster contraction remain
+open. Finish those obligations, rational scalar extension, local contraction
+and the source coefficient identity. Then prove
 actual bit widths, allocation, operational cost and a constructive uniform
 parameter schedule. The core CNF and graph scaffolds still need bridges to
 the pinned SAT representation and disjoint sparsifier. General #SAT and Rust

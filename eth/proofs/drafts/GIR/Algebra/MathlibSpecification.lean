@@ -7,6 +7,7 @@ set_option autoImplicit false
 
 namespace GIR.ProofObligations
 open GIR.RobustRetrieval
+open scoped BigOperators
 
 /-- Bridge the executable Pascal row to the standard binomial coefficient. -/
 theorem choose_eq_nat_choose (n j : Nat) : choose n j = Nat.choose n j := by

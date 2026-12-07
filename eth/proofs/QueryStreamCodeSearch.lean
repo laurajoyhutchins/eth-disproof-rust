@@ -186,10 +186,10 @@ theorem initialCodeMeteredRun_eq (m B : ℕ) :
   unfold initialCodeMeteredRun initialCodeRun
   dsimp only
   rw [searchMeteredRun_eq]
-  split
-  · rfl
+  split <;> rename_i hg
+  · simp [hg]
   · rw [searchMeteredRun_eq]
-    split <;> rfl
+    split <;> rename_i hq <;> simp [hg,hq]
 
 theorem initialCodeRun_complete {m B : ℕ} (hm : 0 < m) (hB : 0 < B) :
     ∃ c, initialCodeRun m B = some c := by

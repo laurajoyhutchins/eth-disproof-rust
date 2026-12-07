@@ -41,12 +41,59 @@ execution of the Lean definitions remain required.
 
 Script SHA-256: c4b08e67c9a85db50c8d8f2639f8777513d8a733e554420f702254508be6f2cc
 Receipt SHA-256: b7408668d73b10c910fa003630e71729b566dbdf51871f06a1e724de389db00c
-The executable Python script and full JSON receipt are supplied as
-conversation artifacts; this note records their identities, not their
-contents. They do not constitute a repository-local replay gate.
+The original executable Python script and receipt are committed under audit/.
+The strengthened V2 script and receipt supersede the numerical coverage
+above while preserving the original 40 seeded cases.
 
 The runtime global advice condition is present in GirEmbedding.lean:
 globalBudgetOK checks compactBudgetOK k d a (4*b) AND
 b * (copies.length * adviceSizeRun k d) <= a*n.
 admittedRun checks it before prepare/countPrepared; countRun deliberately
 does not impose it (toy parameters). Do not conflate these interfaces.
+
+## Strengthened audit V2 (executed)
+
+- Original 40 cases retained; 2,000 targeted seeds (0..1999) with
+  overlapping masks force non-first-axis ownership. These are variations
+  of a planted two-unit-clause geometry, not 2,000 distinct structures.
+- 17,320 honest decoder checks: independently sum the signed subset
+  decoder over the actual occupied database and compare with the
+  requested variable bit and translated linear decoder.
+- 2,040 direct end-to-end checks of sum_eta Phi^eta(1) versus exhaustive
+  SAT count, independently of the owned map evaluation; all passed.
+- 25,820 axis coefficient-map comparisons, 6,598 ownership comparisons,
+  2,005 non-first-axis ownership events; zero mismatches.
+- All four injected defects detected: strict owner cutoff, remote degree
+  increment, remote factor assigned to predicate cluster, missing owner
+  tie-break. See exact failure witness in the JSON receipt.
+
+The original Lean #531 fixture GirGeographicTests.lean already calls
+countRun on eight cases against the separate GIR.Counting.oracle,
+and tests countPrepared on a hand-placed remote copy. It was a
+historical scalar differential run, not a direct coefficient replay of
+the 40 cases or a bridge to frozen cnfCount.
+
+The Python experiment still shares the model's algebraic formulation;
+it is not a third implementation derived independently from the paper.
+
+Replay the exact scripts from this directory:
+
+    python3 audit/gir_coeff_audit_v2.py --seeds 2000 --out /tmp/gir-audit
+    cmp /tmp/gir-audit/gir_coeff_receipt_v2.json audit/gir_coeff_receipt_v2.json
+    sha256sum /tmp/gir-audit/gir_coeff_cases.json
+    python3 audit/generate_lean_replay.py /tmp/gir-audit/gir_coeff_cases.json /tmp/GirCoefficientReplay.lean
+
+The generator rejects any JSON whose SHA-256 differs from the 40-case
+export pinned in manifest.json. The Lean driver calls prepare,
+hintVector, linearPart, clusterSum, foldChoices, foldMasks and owner
+from actual pinned GirGeographicCount. It checks reference and axis
+coefficient maps, actual honest decoding and final count. Feasible
+gamma ranges only are enumerated; d=1 includes all attainable eta plus
+sampled impossible eta. It is not full large-instance countPrepared.
+
+Direct replay has not executed. Lean 4.34.1 runtime was restored and
+reported commit 5045d0056413266e57c625dcd7c365b10e377c52, but the isolated
+sandbox could not download the pinned source closure; no new Lean
+kernel checks are claimed. No contract freeze or compiler bound proof.
+GlobalBudgetOK is a performance-only early rejection gate, not an
+exactness hypothesis.

@@ -91,9 +91,15 @@ coefficient maps, actual honest decoding and final count. Feasible
 gamma ranges only are enumerated; d=1 includes all attainable eta plus
 sampled impossible eta. It is not full large-instance countPrepared.
 
-Direct replay has not executed. Lean 4.34.1 runtime was restored and
-reported commit 5045d0056413266e57c625dcd7c365b10e377c52, but the isolated
-sandbox could not download the pinned source closure; no new Lean
-kernel checks are claimed. No contract freeze or compiler bound proof.
+Direct Lean replay passed on December 7, 2026. GitHub Actions run
+47840563872, job 146702792504, workflow head
+47d6389fa0f2afcd331741344d59ff785265b114. Inspection of the actual job log
+confirmed the Lean 4.34.1 commit 5045d0056413266e57c625dcd7c365b10e377c52,
+all case IDs 0..39 reporting coefficient replay passed, and the final
+GIR_COEFFICIENT_REPLAY=PASSED marker. The job regenerated and hash-checked
+the case export and compared the V2 Python receipt before invoking Lean.
+This is a finite differential check of the pinned GIR modules, not a
+universal proof, independent kernel checker, or qualification of the
+Mathlib-based frozen contract. No contract freeze or compiler bound proof.
 GlobalBudgetOK is a performance-only early rejection gate, not an
 exactness hypothesis.

@@ -50,5 +50,41 @@
     "git_blob_sha1": "62669730d6a16d88f4f669026f078ef7802ef6a4",
     "sha256": "f0536d9484cf10009251fbce1d4f0885717b70093aa22794bb6071ad17844aa3"
   },
-  "cost_unit": "one Mathlib FinTM2 step (one finite Stmt tree)"
+  "cost_unit": "one Mathlib FinTM2 step (one finite Stmt tree)",
+  "research_evidence": {
+    "pinned_gir_head": "63700e306694c58d52fe6ce73b240fb2ffc93a15",
+    "status": "python_falsification_passed_lean_replay_pending",
+    "artifacts": [
+      {
+        "path": "eth/contracts/gir/v1/audit/gir_coeff_audit.py",
+        "sha256": "c4b08e67c9a85db50c8d8f2639f8777513d8a733e554420f702254508be6f2cc",
+        "git_blob_sha1": "0d29392180c9752353fbe69e557c8af34986126b"
+      },
+      {
+        "path": "eth/contracts/gir/v1/audit/gir_coeff_receipt.json",
+        "sha256": "b7408668d73b10c910fa003630e71729b566dbdf51871f06a1e724de389db00c",
+        "git_blob_sha1": "5cadbe664613f57586ea2b49e8bca2c5762fdb3f"
+      },
+      {
+        "path": "eth/contracts/gir/v1/audit/gir_coeff_audit_v2.py",
+        "sha256": "1207db52a8c729730c73c646dc68abd0e9e86a8bbd55afb72c1375b9b63f994b",
+        "git_blob_sha1": "667348bcb5bf9c928bceebd42f92ee1be850c32b"
+      },
+      {
+        "path": "eth/contracts/gir/v1/audit/gir_coeff_receipt_v2.json",
+        "sha256": "4bd3af3dd17acc334748282c7763f287b961e3dabd84b83f2379f423fc6d5f80",
+        "git_blob_sha1": "f58556599e27e23c87deca7620d81e49dd4c7e16"
+      }
+    ],
+    "generated_cases": {
+      "name": "gir_coeff_cases.json",
+      "sha256": "8a9420ccaefa211065e3e48656fbb4b3d94642af793c0eecde138818e119b6a8",
+      "command": "python3 audit/gir_coeff_audit_v2.py --seeds 2000 --out /tmp/gir-audit",
+      "status": "generated_and_hash_pinned_not_committed"
+    },
+    "lean_replay": {
+      "driver": "eth/contracts/gir/v1/audit/generate_lean_replay.py",
+      "status": "candidate_not_executed"
+    }
+  }
 }

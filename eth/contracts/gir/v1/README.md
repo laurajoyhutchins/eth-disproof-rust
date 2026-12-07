@@ -7,15 +7,15 @@ It is independent of the active implementation stack and draft #529.
 ## What the contract says
 
 `FrozenContract.lean` owns the problem type, reference count, input/output
-encodings, leaf and final domains, deterministic operational semantics,
-program serialization, exactness and uniform-time acceptance predicates,
-and proof axiom whitelist. Its sole import is Lean core `Init` (pin in
-manifest.json). The executable specification of the reference count is
+encodings, leaf and final domains, a finite-bit-alphabet FinTM2 wrapper,
+exactness and uniform-time acceptance predicates, and proof axiom whitelist.
+Its sole direct import is pinned Mathlib `Computability.TuringMachine.Computable`.
+The artifact serialization is a separate release-gate obligation. The executable specification of the reference count is
 exponential; it is not a machine instruction or permitted fast-leaf oracle.
 
 - `bounded3`: width at most three, no empty clause, at most three
   literal occurrences per ambient variable (both signs, multiplicity
-  counted), and at most 3n clauses. Terminal empty-clause cases are handled
+  counted). The bound of 3n clauses must be derived, not assumed. Terminal empty-clause cases are handled
   outside the leaf. Unused variables remain part of the input count.
 - `width3`: all width-at-most-three CNF, including empty clauses,
   arbitrary clause multiplicity and arbitrary density. Disjoint
@@ -28,8 +28,8 @@ exponential; it is not a machine instruction or permitted fast-leaf oracle.
 - One fixed closed program for all input sizes and all positive rational
   rates. No advice depending on the input, externally supplied fuel,
   separate cost function, or rate-dependent external program is allowed.
-  A successful execution is a fuel-free Halts derivation whose index is
-  its physical transition count. A missing transition is not a success.
+  A successful execution is a witness of Mathlib TM2OutputsInTime
+  reaching its canonical halted configuration with exact output.
 
 The cost bound uses canonical input length for the polynomial factor and
 ambient variable count for the exponential factor. The unary CNF encoding
@@ -65,43 +65,40 @@ choice, external implementations or opaque oracle hooks. Proof use of
 the three standard axioms in the whitelist is allowed, not computational
 use of choice.
 
-Export encodeProgram(theMachine) in the fixed manifest format (one ASCII
-0/1 character per bit, no trailing newline). Independently verify decoding,
-round trip and exact bytes from the named Lean value; pin its SHA-256 and
-source revision in a separate release receipt. Rust must load those exact
-bytes and interpret the specified table, not independently choose a
-counter with the same name. A later optimized Rust realization needs a
-semantic refinement to this artifact; wall time is not the theorem cost.
-The leaf artifact is a named intermediate; require a checked compilation
-or composition link between it and the final machine, not two unrelated
-correct algorithms.
+Export a canonical finite representation of the named program: stack,
+label and state cardinalities and IDs, statement trees and complete finite
+truth tables for every embedded function. Define and qualify a serializer,
+decoder, round trip and Lean-to-Rust interpreter correspondence before
+pinning its SHA-256. No serializer is yet frozen. Rust must execute those
+exact bytes, not independently choose a counter with the same name.
+The leaf artifact needs a checked composition link to the final machine.
 
 ## Shared machine acceptance gate (P0)
 
-Propose a fresh, minimal shared physical semantics rather than make GIR
-depend on the unfinished QueryStream track. The contract has three
-two-way tapes, a ternary alphabet, a finite ordered transition table and
-one transition per tick. No arithmetic, lookup, copying or allocation
-primitive has unit cost. The table is fixed for a closed program; a
-linear scan of that fixed table adds only a program-dependent constant
-in an interpreter. All tape movement, reads and writes are physical.
-State 1 is start, state 0 is halt. The output head must be positioned at
-the first output bit; no nonblank data may be hidden to its left.
+Use the repository's pinned Mathlib FinTM2 semantics, not a second machine
+model. All stacks have Bool alphabet; labels and local state are Fin types.
+This restriction is essential: Mathlib FinTM2 itself requires finiteness of
+the input alphabet only. The canonical halted configuration resets local
+state and empties other stacks. The named program must perform that cleanup
+within its time bound. Inputs outside the canonical encoding are unconstrained.
 
-Promote the shared machine and its interpreter/refinement to their own
-acceptance gate. Reuse existing QueryStream bit-machine infrastructure
-only where a proven semantic translation is available; do not block
-the GIR proof on finishing the original QueryStream execution.
+One FinTM2 step runs a fixed statement tree, consisting of bounded local
+stack operations and finite-state functions. For a single fixed closed
+program this is constant-factor primitive stack work. Justify polynomial
+simulation on a conventional bit-tape machine by storing the fixed finite
+collection of stacks on tape and scanning to each top; total live stack
+length is bounded by input length plus a fixed constant times steps.
+A detailed quantitative Mathlib TM2-to-TM1 theorem is not a prerequisite
+for choosing this cost model, but the polynomial model-equivalence
+argument must be independently reviewed and recorded.
 
-The costed computational layer should start with schoolbook binary
-arithmetic, linear scans, explicitly encoded lists and sorted sparse
-polynomial association lists. Charge signed coefficient bit widths,
-intermediate storage and all construction, traversal, allocation and
-output work. Prove both semantic and polynomial simulation overhead.
-A polynomial overhead in the *total* subexponential running time
-preserves the every-rate bound by invoking it at a correspondingly
-smaller rate. Do not assume a polynomial in an unbounded or unmetered
-space quantity is harmless.
+Build one verified compiler from a small first-order costed language to
+FinTM2, not individual ad hoc machine implementations of GIR operations.
+Use schoolbook arithmetic, linear scans and sorted association lists.
+Meter data movement, coefficient widths, copying, input preparation,
+allocation and output. Prove a uniform polynomial compiler overhead with
+exponent independent of candidate q. The compiler and interpreter are a
+promoted shared acceptance gate, independent of QueryStream.
 
 ## Test gate
 
@@ -112,11 +109,14 @@ schedule. At least one fixture must exercise each of: multiple nonempty
 clusters; nonzero distant retrieval coefficients; more than one advice
 copy; actual advice-fibre splits; multiple ownership axes; signed
 cancellation; repeated occurrences; unused variables; and terminal
-cases. A fixture receipt must demonstrate that the intended path was
-reached (not merely a correct final count); compare intermediate
-coefficients and primitive execution traces. Test stuck machines,
-incorrect output encoding, wrong answers, and fuel exhaustion as
-refusals in the executable interpreter. Reduced schedules do not prove
+cases. The instrumented isolated candidate must enforce nondegeneracy with checked
+counters: at least two nonempty clusters, at least one enumerated advice
+candidate, and at least one nonzero marked distant incidence. Additional
+fixtures must require the relevant copy, fibre and ownership counters.
+A passing final count alone is insufficient. Compare intermediate
+coefficients and machine traces; do not test the fast path solely via the
+scheduler, where brute force may win. Test malformed outputs, wrong answers, gate failures and exhausted
+internal budgets; none can become successful GIR candidates. Reduced schedules do not prove
 the universal cost bound.
 
 ## Freeze and review protocol
@@ -127,7 +127,8 @@ program hash. Recompute locally with:
 
 ```sh
 git hash-object eth/contracts/gir/v1/FrozenContract.lean
-git show aca4fa5677222e72390e27032d48c9a36f89966d:eth/contracts/gir/v1/FrozenContract.lean
+git show 9de51b364baa31449ccbd570713b6a329418df23:eth/contracts/gir/v1/FrozenContract.lean
+sha256sum eth/contracts/gir/v1/FrozenContract.lean
 ```
 
 Before freezing, run pinned Lean elaboration, audit the definitions by
@@ -135,12 +136,17 @@ hand (including the upstream CNF/count bridge and both encodings),
 establish basic operational semantics facts, and publish an independent
 checker replay. Approve a specific commit containing the contract,
 manifest and trusted checker. Pin that approved commit outside worker
-control (protected ref or separately recorded human-approved commit).
+control (signed protected tag with worker tokens denied writes).
 CI must compare the candidate's contract to that trusted revision, not
 just compare its working-tree file against its working-tree manifest.
 The latter would permit an agent to change both together. Contract
 changes require separate human review, versioning and a new external pin;
-workers may not update the approved pin.
+workers may not update the approved pin. Require CODEOWNERS review and
+repository rulesets restricting contract and checker changes. Neither a
+CODEOWNERS file alone nor a mutable in-tree manifest provides enforcement.
+See CHANGELOG.md for pre-freeze changes; post-freeze amendments require a
+new version, justification, semantic diff, review and independent replay.
+Retain old approved versions and invalidate dependent qualification receipts.
 
 The final acceptance job must additionally enforce exact named theorem
 types, axiom closure, source and artifact hashes, and all-input
@@ -149,3 +155,15 @@ tools, protected refs, independent replay, actual program bytes and
 proofs are not delivered in this skeleton. The current source is a
 candidate, not yet kernel-qualified; the manifest records those gates
 as incomplete.
+
+## Specification edge cases
+
+Empty CNF counts 2^n; any empty clause counts zero; n=0 gives one
+assignment. Duplicate literals and tautologies retain normal Boolean
+semantics, while occurrence bounds count literal slots, not clauses.
+Out-of-range indices are excluded by Fin n. Unused ambient variables
+are counted; occurrence reduction must prove the exact 2^unused factor.
+These are required lemmas and fixtures, not newly qualified results.
+
+See [uniformization and composition obligations](UNIFORMIZATION.md) for
+proof-layer requirements; they do not weaken the frozen machine target.

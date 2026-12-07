@@ -118,11 +118,7 @@ theorem polyEq_coeff {p q : Poly} (h : PolyEq p q) (e : Exponent) :
 
 theorem observe_congr (p : Poly) (f g : Exponent → Int) (h : ∀ e, f e = g e) :
     observe f p = observe g p := by
-  unfold observe
-  congr 1
-  apply List.map_congr_left
-  rintro ⟨e,c⟩ _
-  rw [h e]
+  exact congrArg (fun w => observe w p) (funext h)
 
 theorem observe_weight_add (p : Poly) (f g : Exponent → Int) :
     observe (fun e => f e+g e) p = observe f p+observe g p := by
